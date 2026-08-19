@@ -1,0 +1,35 @@
+/* Custom Tom Select Styling to match Superadmin Look */
+.ts-control {
+    border-radius: 0.75rem !important;
+    /* rounded-xl */
+    padding: 0.75rem 1rem !important;
+    background-color: #f9fafb !important;
+    /* bg-gray-50 */
+    border: 1px solid #e5e7eb !important;
+    /* border-gray-200 */
+    font-family: inherit;
+    font-size: 0.875rem !important;
+    /* text-sm */
+    transition: all 0.2s;
+}
+
+.ts-control:focus-within {
+    border-color: #3b82f6 !important;
+    /* border-blue-500 */
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1) !important;
+    /* focus:ring-4 */
+    background-color: white !important;
+}
+
+.ts-dropdown {
+    border-radius: 1rem !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #f3f4f6 !important;
+    margin-top: 4px !important;
+    z-index: 10001 !important;
+}
+
+.ts-dropdown .active {
+    background-color: #3b82f6 !important;
+    color: white !important;
+}

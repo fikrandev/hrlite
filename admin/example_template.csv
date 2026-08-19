@@ -1,0 +1,3 @@
+id_jadwal,id_pegawai,nama,jam,kegiatan,kelas,jumlah_jam,hari,unit,tugas
+JDWL-001,PGW-12345,Ayu Musdalifah,06.30 - 07.30,Piket,Lapangan,2,Senin,SD,PIC
+JDWL-002,PGW-12345,Ayu Musdalifah,07.45 - 08.45,Matematika,2 Ali,2,Senin,SD,Guru Mapel

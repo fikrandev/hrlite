@@ -1,0 +1,70 @@
+RewriteEngine On
+
+# ═══════════════════════════════════════════════════════════════
+# SECURITY: Block access to sensitive directories & files
+# ═══════════════════════════════════════════════════════════════
+
+# Block direct access to config, includes, database, migrations folders
+RewriteRule ^config/.*$ - [F,L]
+RewriteRule ^includes/.*$ - [F,L]
+RewriteRule ^database/.*$ - [F,L]
+RewriteRule ^migrations/.*$ - [F,L]
+
+# Block utility/admin bootstrap scripts from web access
+RewriteRule ^(create_kepsek|create_secretary|link_users_employees)\.php$ - [F,L,NC]
+
+# Block access to hidden files (.env, .git, .htaccess in subdirs)
+RewriteRule (^|/)\. - [F,L]
+
+# Block access to sensitive file types
+RewriteRule \.(sql|log|bak|sh|bash|yml|yaml|ini|conf|md)$ - [F,L,NC]
+
+# Block PHP execution in uploads directory (prevent shell uploads)
+RewriteRule ^uploads/.*\.php$ - [F,L,NC]
+
+# Block direct access to log files
+RewriteRule ^uploads/logs/ - [F,L]
+
+# ═══════════════════════════════════════════════════════════════
+# ROUTING: Clean URLs & custom routes
+# ═══════════════════════════════════════════════════════════════
+
+# Custom Routing for Clean URLs
+RewriteRule ^admin/jadwal-absen$ admin/jadwal_absen.php [L]
+RewriteRule ^admin/jurnal-guru$ admin/jurnal_guru.php [L]
+RewriteRule ^admin/jurnal-staff$ admin/jurnal_staff.php [L]
+RewriteRule ^admin/izin-guru$ admin/izin_guru.php [L]
+RewriteRule ^admin/ibadah-guru$ admin/izin_guru.php [L]
+RewriteRule ^admin/keterlambatan-siswa$ admin/keterlambatan_siswa.php [L]
+
+# Priority routes for files that conflict with folder names
+RewriteRule ^admin/siswa/?$ admin/siswa.php [END]
+RewriteRule ^admin/pegawai/?$ admin/pegawai.php [END]
+
+# Hide .php extension
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.php -f
+RewriteRule ^(.*)$ $1.php [L]
+
+# Redirect folder access to index.php inside that folder if exists
+# Example: /sims/superadmin -> /sims/superadmin/index.php
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_FILENAME}/index.php -f
+RewriteRule ^(.*)$ $1/index.php [L]
+
+# ═══════════════════════════════════════════════════════════════
+# HEADERS: Additional security headers via Apache
+# ═══════════════════════════════════════════════════════════════
+<IfModule mod_headers.c>
+    # Prevent browsers from caching sensitive pages
+    Header always set Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate" "expr=%{CONTENT_TYPE} =~ m#text/html#i"
+    Header always set Pragma "no-cache" "expr=%{CONTENT_TYPE} =~ m#text/html#i"
+</IfModule>
+
+# ═══════════════════════════════════════════════════════════════
+# FILE UPLOAD: Limit upload size (50MB)
+# ═══════════════════════════════════════════════════════════════
+<IfModule mod_php.c>
+    php_value upload_max_filesize 50M
+    php_value post_max_size 55M
+</IfModule>

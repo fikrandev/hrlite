@@ -1,0 +1,117 @@
+# ═══════════════════════════════════════════════════════════════
+# SIMS — Nginx Configuration for aaPanel
+# ═══════════════════════════════════════════════════════════════
+# CARA PAKAI di aaPanel:
+#   1. Dashboard → Website → Klik domain → Config
+#   2. Salin isi file ini ke dalam blok server { ... }
+#   3. Sesuaikan: domain, root path, dan versi PHP socket
+#   4. Save → Restart Nginx
+# ═══════════════════════════════════════════════════════════════
+
+# ─── ROOT & INDEX ────────────────────────────────────────────
+# root /www/wwwroot/domain-anda.com;   ← sudah diset otomatis oleh aaPanel
+index index.php index.html;
+
+# ─── UPLOAD LIMIT ────────────────────────────────────────────
+client_max_body_size 50m;
+client_body_buffer_size 128k;
+
+# ─── URL REWRITE: Clean URLs (hilangkan .php) ───────────────
+location / {
+    try_files $uri $uri/ @extensionless-php;
+}
+
+location @extensionless-php {
+    rewrite ^(.*)$ $1.php last;
+}
+
+# ─── PHP HANDLER ─────────────────────────────────────────────
+# Pastikan versi socket sesuai PHP yang terinstall:
+#   PHP 8.1 → php-cgi-81.sock
+#   PHP 8.0 → php-cgi-80.sock
+#   PHP 7.4 → php-cgi-74.sock
+# Cek: ls /tmp/php-cgi-*.sock
+location ~ [^/]\.php(/|$) {
+    try_files $uri =404;
+    fastcgi_pass unix:/tmp/php-cgi-81.sock;
+    fastcgi_index index.php;
+    include fastcgi.conf;
+    fastcgi_read_timeout 300;
+    fastcgi_send_timeout 300;
+
+    # Database config via environment (opsional, lebih aman daripada edit config.php)
+    # fastcgi_param DB_HOST localhost;
+    # fastcgi_param DB_NAME nama_db;
+    # fastcgi_param DB_USER user_db;
+    # fastcgi_param DB_PASS password_db;
+}
+
+# ─── KEAMANAN: Blokir folder sensitif ───────────────────────
+location ^~ /config/ {
+    deny all;
+    return 404;
+}
+
+location ^~ /includes/ {
+    deny all;
+    return 404;
+}
+
+location ^~ /database/ {
+    deny all;
+    return 404;
+}
+
+location ^~ /migrations/ {
+    deny all;
+    return 404;
+}
+
+location ^~ /.sixth/ {
+    deny all;
+    return 404;
+}
+
+# ─── KEAMANAN: Blokir file sensitif ─────────────────────────
+location ~ /\.(ht|git|svn|env) {
+    deny all;
+    access_log off;
+    log_not_found off;
+}
+
+location ~* \.(sql|log|bak|sh|bash|yml|yaml|ini|conf|sqlite)$ {
+    deny all;
+    return 404;
+}
+
+# ─── KEAMANAN: Blokir eksekusi PHP di uploads ───────────────
+location ^~ /uploads/ {
+    location ~* \.php$ {
+        deny all;
+        return 404;
+    }
+}
+
+# ─── API: Izinkan PHP di folder api ─────────────────────────
+location ^~ /api/ {
+    location ~ [^/]\.php(/|$) {
+        try_files $uri =404;
+        fastcgi_pass unix:/tmp/php-cgi-81.sock;
+        fastcgi_index index.php;
+        include fastcgi.conf;
+        fastcgi_read_timeout 300;
+    }
+}
+
+# ─── CACHE FILE STATIS ──────────────────────────────────────
+location ~* \.(jpg|jpeg|gif|png|webp|css|js|ico|svg|woff|woff2|ttf|eot|mp4|mp3|pdf)$ {
+    expires 30d;
+    access_log off;
+    log_not_found off;
+    add_header Cache-Control "public, immutable";
+}
+
+# ─── SECURITY HEADERS ───────────────────────────────────────
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-XSS-Protection "1; mode=block" always;

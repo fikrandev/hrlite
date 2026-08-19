@@ -1,0 +1,232 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap');
+
+/**
+ * SIMS Mobile CSS - Elite Royal Blue Premium Theme
+ * Designed for a high-end, professional Teacher Portal experience.
+ */
+
+:root {
+  --m3-primary: #0066ff;
+  --m3-primary-strong: #004ecc;
+  --m3-primary-tonal: #eef4ff;
+  --m3-primary-tonal-strong: #dbeafe;
+  --m3-bg: #f8fbff;
+  --m3-surface: #ffffff;
+  --m3-surface-soft: #f6f9ff;
+  --m3-text: #0f172a;
+  --m3-text-dim: #64748b;
+  --m3-line: rgba(140, 180, 255, 0.25);
+  --m3-shadow: 0 4px 15px -3px rgba(0, 102, 255, 0.08), 0 4px 6px -4px rgba(0, 102, 255, 0.05);
+}
+
+/* Base App Container */
+body.mobile-app {
+  min-height: 100vh;
+  background-color: var(--m3-bg);
+  padding-bottom: 100px; /* extra room for the FAB lifting above nav */
+  font-family: 'Poppins', sans-serif;
+  color: var(--m3-text);
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle Geometric Watermark - Top Section */
+body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 320px;
+  background: linear-gradient(135deg, var(--m3-primary) 0%, var(--m3-primary-strong) 100%);
+  clip-path: ellipse(110% 80% at 50% 0%);
+  z-index: -1;
+}
+
+.mobile-container {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 0.95rem;
+}
+
+/* Premium Card - The 'Elite Widget' */
+.card-m3 {
+  background: var(--m3-surface);
+  border-radius: 1.45rem;
+  padding: 1.05rem;
+  margin-bottom: 0.75rem;
+  box-shadow: var(--m3-shadow);
+  border: 1px solid var(--m3-line);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.card-m3:focus-within,
+.card-m3:hover {
+  border-color: rgba(112, 168, 255, 0.36);
+  box-shadow: 0 18px 35px -24px rgba(56, 132, 255, 0.42), 0 10px 20px -18px rgba(56, 132, 255, 0.28);
+}
+
+
+/* Glass Header */
+.mobile-header {
+  padding: 0.75rem 0;
+  margin-bottom: 0.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.header-content {
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 0.72rem 1rem;
+  border-radius: 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  margin: 0 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 14px 28px -24px rgba(10, 25, 64, 0.45);
+}
+
+/* Profile Bubble */
+.profile-bubble {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 1rem;
+  padding: 2px;
+  background: white;
+  box-shadow: 0 10px 18px -12px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.profile-bubble img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0.75rem;
+}
+
+/* Premium Navigation */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 75px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 -14px 35px -25px rgba(39, 93, 180, 0.28);
+  border-top: 1px solid rgba(185, 214, 255, 0.7);
+  z-index: 1000;
+  padding: 0 1rem env(safe-area-inset-bottom);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  text-decoration: none;
+  color: #94a3b8;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.nav-icon {
+  font-size: 1.35rem;
+  margin-bottom: 2px;
+}
+
+.nav-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.nav-item.active {
+  color: var(--m3-primary);
+}
+
+.nav-item.active::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 20px;
+  height: 3px;
+  background: var(--m3-primary);
+  border-radius: 0 0 100px 100px;
+}
+
+/* Typography Refinement */
+.text-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--m3-text-dim);
+}
+
+.text-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--m3-text);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+/* Button Refinement */
+.btn-premium {
+  background: linear-gradient(135deg, var(--m3-primary) 0%, var(--m3-primary-strong) 100%);
+  color: white;
+  border-radius: 1.15rem;
+  padding: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 0 14px 25px -14px rgba(64, 140, 255, 0.58);
+  transition: all 0.2s;
+}
+
+
+.btn-premium:active {
+  transform: scale(0.92);
+  box-shadow: 0 9px 18px -12px rgba(64, 140, 255, 0.42);
+}
+
+/* Animations */
+.animate-slide-up {
+  animation: slideUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.delay-1 { animation-delay: 0.1s; }
+.delay-2 { animation-delay: 0.2s; }
+.delay-3 { animation-delay: 0.3s; }
+
+/* SVG Background Pattern Overlay */
+.bg-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 57c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23ffffff' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+}
