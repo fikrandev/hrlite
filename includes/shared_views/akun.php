@@ -5,7 +5,14 @@
 $total_absen = 0;
 $leave_rem = 0;
 
+$enable_journal_reminder = 1;
+
 if ($employee) {
+    // Fetch push notification preference
+    $stmt = $pdo->prepare("SELECT enable_journal_reminder FROM users WHERE id = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    $enable_journal_reminder = (int) $stmt->fetchColumn();
+
     // Count attendance this month
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM attendance_records WHERE employee_id = ? AND MONTH(attendance_date) = MONTH(CURRENT_DATE)");
     $stmt->execute([$employee['id']]);
@@ -132,7 +139,7 @@ if ($employee) {
                         </div>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="pushToggle" class="sr-only peer">
+                        <input type="checkbox" id="pushToggle" class="sr-only peer" <?= $enable_journal_reminder ? 'checked' : '' ?>>
                         <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 shadow-inner"></div>
                     </label>
                 </div>
@@ -438,14 +445,22 @@ if ($employee) {
         }
 
         // Cek status saat ini
+        let isBrowserSubscribed = false;
         navigator.serviceWorker.ready.then(reg => {
             reg.pushManager.getSubscription().then(sub => {
-                pushToggle.checked = (sub !== null);
+                isBrowserSubscribed = (sub !== null);
+                // Jika browser disubscribe tetapi toggle mati (atau sebaliknya), kita harus sinkron.
+                // Tapi untuk UX, kita anggap UI state (checked/unchecked) mengikuti DB yang sudah di render di HTML,
+                // dan toggle ini mengatur DB sekaligus browser subscription.
             });
         });
 
-        // Dummy VAPID public key (Dalam produksi, generate dengan server)
-        const applicationServerPublicKey = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuB-5MIDWCEG1VADoF4aP6vXQ8';
+        // Valid VAPID public key
+        <?php
+        $push_keys = @include dirname(__DIR__, 2) . '/config/push_keys.php';
+        $vapid_public = $push_keys['publicKey'] ?? '';
+        ?>
+        const applicationServerPublicKey = '<?= $vapid_public ?>';
 
         pushToggle.addEventListener('change', async (e) => {
             const isChecked = e.target.checked;
@@ -467,7 +482,7 @@ if ($employee) {
                         applicationServerKey: urlB64ToUint8Array(applicationServerPublicKey)
                     });
                     
-                    // Kirim ke server
+                    // Kirim ke server untuk menyimpan subscription
                     await fetch('<?= APP_URL ?>/api/push_subscribe.php', {
                         method: 'POST',
                         headers: {
@@ -476,14 +491,28 @@ if ($employee) {
                         body: JSON.stringify(sub)
                     });
                     
+                    // Simpan preferensi pengguna ke database
+                    await fetch('<?= APP_URL ?>/api/toggle_push_reminder.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enable: true })
+                    });
+                    
                     if (typeof Notify !== 'undefined') Notify.show({ type: 'success', title: 'Berhasil', message: 'Notifikasi berhasil diaktifkan' });
                 } else {
-                    // Unsubscribe
+                    // Unsubscribe dari browser
                     const sub = await reg.pushManager.getSubscription();
                     if (sub) {
                         await sub.unsubscribe();
-                        // (Opsional) Kirim request ke server untuk hapus dari database
                     }
+                    
+                    // Simpan preferensi pengguna ke database
+                    await fetch('<?= APP_URL ?>/api/toggle_push_reminder.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enable: false })
+                    });
+                    
                     if (typeof Notify !== 'undefined') Notify.show({ type: 'success', title: 'Berhasil', message: 'Notifikasi dimatikan' });
                 }
             } catch (err) {

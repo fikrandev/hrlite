@@ -20,7 +20,7 @@ if (!defined('APP_NAME')) {
 }
 
 // Bump this version number whenever you add new ensure_*_schema() calls
-define('SIMS_SCHEMA_VERSION', '1.1.5');
+define('SIMS_SCHEMA_VERSION', '1.1.6');
 
 /**
  * Path to the schema version flag file.
@@ -114,6 +114,7 @@ function schema_guard_run(): void
         ensure_teacher_izin_schema();
     }
     ensure_push_subscriptions_schema();
+    ensure_users_push_preferences_schema();
     ensure_leave_requests_schema();
     if (function_exists('ensure_employee_contacts_schema')) {
         ensure_employee_contacts_schema();
@@ -148,6 +149,26 @@ function ensure_push_subscriptions_schema(): void
     } catch (Throwable $t) {
         if (function_exists('sims_log')) {
             sims_log('SCHEMA_ERROR', 'Failed to create push_subscriptions table: ' . $t->getMessage());
+        }
+    }
+}
+
+/**
+ * Ensure users table has push preferences column
+ */
+function ensure_users_push_preferences_schema(): void
+{
+    global $pdo;
+    if (!isset($pdo)) return;
+
+    try {
+        $pdo->exec("ALTER TABLE users ADD COLUMN enable_journal_reminder TINYINT(1) NOT NULL DEFAULT 1");
+    } catch (PDOException $e) {
+        // Ignore error 1060 (Duplicate column name)
+        if ($e->getCode() != '42S21' && strpos($e->getMessage(), '1060') === false) {
+            if (function_exists('sims_log')) {
+                sims_log('SCHEMA_ERROR', "Failed to add column enable_journal_reminder to users: " . $e->getMessage());
+            }
         }
     }
 }
