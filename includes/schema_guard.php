@@ -20,7 +20,7 @@ if (!defined('APP_NAME')) {
 }
 
 // Bump this version number whenever you add new ensure_*_schema() calls
-define('SIMS_SCHEMA_VERSION', '1.1.4');
+define('SIMS_SCHEMA_VERSION', '1.1.5');
 
 /**
  * Path to the schema version flag file.
@@ -115,6 +115,9 @@ function schema_guard_run(): void
     }
     ensure_push_subscriptions_schema();
     ensure_leave_requests_schema();
+    if (function_exists('ensure_employee_contacts_schema')) {
+        ensure_employee_contacts_schema();
+    }
 
     // Mark as complete so we don't run again until version changes.
     schema_mark_complete();
@@ -192,5 +195,32 @@ function ensure_leave_requests_schema(): void
         $pdo->exec("ALTER TABLE leave_requests MODIFY COLUMN leave_type VARCHAR(100) NOT NULL");
     } catch (PDOException $e) {
         // Ignore
+    }
+}
+
+/**
+ * Ensure employees table has phone and email columns
+ */
+function ensure_employee_contacts_schema(): void
+{
+    global $pdo;
+    if (!isset($pdo)) return;
+
+    $columns_to_add = [
+        'phone' => 'VARCHAR(20) NULL AFTER gender',
+        'email' => 'VARCHAR(100) NULL AFTER phone'
+    ];
+
+    foreach ($columns_to_add as $column => $definition) {
+        try {
+            $pdo->exec("ALTER TABLE employees ADD COLUMN {$column} {$definition}");
+        } catch (PDOException $e) {
+            // Ignore error 1060 (Duplicate column name)
+            if ($e->getCode() != '42S21' && strpos($e->getMessage(), '1060') === false) {
+                if (function_exists('sims_log')) {
+                    sims_log('SCHEMA_ERROR', "Failed to add column {$column} to employees: " . $e->getMessage());
+                }
+            }
+        }
     }
 }

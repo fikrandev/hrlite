@@ -61,11 +61,13 @@ if (isset($_POST['tambah_pegawai'])) {
         'employment_type' => $_POST['employment_type'],
         'position' => sanitize($_POST['position']),
         'dapodik_status' => $_POST['dapodik_status'],
+        'phone' => sanitize($_POST['phone']),
+        'email' => sanitize($_POST['email']),
         'status' => 'Aktif'
     ];
 
-    $sql = "INSERT INTO employees (employee_id, niy, nik, full_name, name_with_title, gender, birth_place, birth_date, mother_name, pendidikan_terakhir, disabilitas, marital_status, ktp_regency, ktp_district, ktp_village, ktp_address, current_regency, current_district, current_village, current_address, hired_date, employment_status, employment_unit, employment_type, position, dapodik_status, status) 
-            VALUES (:employee_id, :niy, :nik, :full_name, :name_with_title, :gender, :birth_place, :birth_date, :mother_name, :pendidikan_terakhir, :disabilitas, :marital_status, :ktp_regency, :ktp_district, :ktp_village, :ktp_address, :current_regency, :current_district, :current_village, :current_address, :hired_date, :employment_status, :employment_unit, :employment_type, :position, :dapodik_status, :status)";
+    $sql = "INSERT INTO employees (employee_id, niy, nik, full_name, name_with_title, gender, phone, email, birth_place, birth_date, mother_name, pendidikan_terakhir, disabilitas, marital_status, ktp_regency, ktp_district, ktp_village, ktp_address, current_regency, current_district, current_village, current_address, hired_date, employment_status, employment_unit, employment_type, position, dapodik_status, status) 
+            VALUES (:employee_id, :niy, :nik, :full_name, :name_with_title, :gender, :phone, :email, :birth_place, :birth_date, :mother_name, :pendidikan_terakhir, :disabilitas, :marital_status, :ktp_regency, :ktp_district, :ktp_village, :ktp_address, :current_regency, :current_district, :current_village, :current_address, :hired_date, :employment_status, :employment_unit, :employment_type, :position, :dapodik_status, :status)";
 
     $stmt = $pdo->prepare($sql);
     if ($stmt->execute($data)) {
@@ -109,19 +111,12 @@ if (isset($_POST['update_pegawai'])) {
         'employment_unit' => $_POST['employment_unit'],
         'employment_type' => $_POST['employment_type'],
         'position' => sanitize($_POST['position']),
-        'dapodik_status' => $_POST['dapodik_status']
+        'dapodik_status' => $_POST['dapodik_status'],
+        'phone' => sanitize($_POST['phone']),
+        'email' => sanitize($_POST['email'])
     ];
 
-    $sql = "UPDATE employees SET 
-            employee_id = :employee_id, niy = :niy, nik = :nik, full_name = :full_name, 
-            name_with_title = :name_with_title, gender = :gender, birth_place = :birth_place, 
-            birth_date = :birth_date, mother_name = :mother_name, pendidikan_terakhir = :pendidikan_terakhir, disabilitas = :disabilitas, marital_status = :marital_status, 
-            ktp_regency = :ktp_regency, ktp_district = :ktp_district, ktp_village = :ktp_village, 
-            ktp_address = :ktp_address, current_regency = :current_regency, current_district = :current_district, 
-            current_village = :current_village, current_address = :current_address, hired_date = :hired_date, 
-            employment_status = :employment_status, employment_unit = :employment_unit, 
-            employment_type = :employment_type, position = :position, dapodik_status = :dapodik_status 
-            WHERE id = :id";
+    $sql = "UPDATE employees SET employee_id = :employee_id, niy = :niy, nik = :nik, full_name = :full_name, name_with_title = :name_with_title, gender = :gender, phone = :phone, email = :email, birth_place = :birth_place, birth_date = :birth_date, mother_name = :mother_name, pendidikan_terakhir = :pendidikan_terakhir, disabilitas = :disabilitas, marital_status = :marital_status, ktp_regency = :ktp_regency, ktp_district = :ktp_district, ktp_village = :ktp_village, ktp_address = :ktp_address, current_regency = :current_regency, current_district = :current_district, current_village = :current_village, current_address = :current_address, hired_date = :hired_date, employment_status = :employment_status, employment_unit = :employment_unit, employment_type = :employment_type, position = :position, dapodik_status = :dapodik_status WHERE id = :id";
 
     $stmt = $pdo->prepare($sql);
     if ($stmt->execute($data)) {
@@ -767,6 +762,18 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                                 </div>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
+                                        <label class="block text-sm font-semibold text-gray-600 mb-2">No. HP (WhatsApp) <span class="text-red-500">*</span></label>
+                                        <input type="text" name="phone" required placeholder="08xxxxxxxxxx"
+                                            class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-600 mb-2">Email <span class="text-red-500">*</span></label>
+                                        <input type="email" name="email" required placeholder="email@contoh.com"
+                                            class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
                                         <label class="block text-sm font-semibold text-gray-600 mb-2">Pendidikan Terakhir</label>
                                         <input type="text" name="pendidikan_terakhir" placeholder="Contoh: S1 Pendidikan Agama" class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
                                     </div>
@@ -1013,6 +1020,18 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                                         Kandung</label>
                                     <input type="text" name="mother_name" id="edit_mother_name"
                                         class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-600 mb-2">No. HP (WhatsApp) <span class="text-red-500">*</span></label>
+                                        <input type="text" name="phone" id="edit_phone" required placeholder="08xxxxxxxxxx"
+                                            class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-600 mb-2">Email <span class="text-red-500">*</span></label>
+                                        <input type="email" name="email" id="edit_email" required placeholder="email@contoh.com"
+                                            class="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-medium">
+                                    </div>
                                 </div>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
@@ -1280,6 +1299,8 @@ require_once dirname(__DIR__) . '/layouts/header.php';
         $('#edit_birth_place').val(data.birth_place);
         $('#edit_birth_date').val(data.birth_date);
         $('#edit_mother_name').val(data.mother_name);
+        $('#edit_phone').val(data.phone);
+        $('#edit_email').val(data.email);
         $('#edit_employment_unit').val(data.employment_unit);
         $('#edit_position').val(data.position);
         $('#edit_employment_status').val(data.employment_status);

@@ -62,16 +62,21 @@ if ($page === 'akun' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['u
         $current_district = trim($_POST['current_district'] ?? '');
         $current_village = trim($_POST['current_village'] ?? '');
         $current_address = trim($_POST['current_address'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+        $email = trim($_POST['email'] ?? '');
 
         if (empty($full_name)) {
             redirect(APP_URL . '/guru/index.php?page=akun', 'error', 'Nama Lengkap wajib diisi.');
         }
+        if (empty($phone) || empty($email)) {
+            redirect(APP_URL . '/guru/index.php?page=akun', 'error', 'No. HP dan Email wajib diisi.');
+        }
 
         try {
             $stmt = $pdo->prepare("UPDATE employees SET 
-                full_name = ?, name_with_title = ?, employee_id = ?, niy = ?, nik = ?, gender = ?, marital_status = ?, birth_place = ?, birth_date = ?, mother_name = ?, pendidikan_terakhir = ?, disabilitas = ?, ktp_regency = ?, ktp_district = ?, ktp_village = ?, ktp_address = ?, current_regency = ?, current_district = ?, current_village = ?, current_address = ?
+                full_name = ?, name_with_title = ?, employee_id = ?, niy = ?, nik = ?, gender = ?, marital_status = ?, birth_place = ?, birth_date = ?, mother_name = ?, pendidikan_terakhir = ?, disabilitas = ?, ktp_regency = ?, ktp_district = ?, ktp_village = ?, ktp_address = ?, current_regency = ?, current_district = ?, current_village = ?, current_address = ?, phone = ?, email = ?
                 WHERE id = ?");
-            $stmt->execute([$full_name, $name_with_title, $employee_id_val, $niy, $nik, $gender, $marital_status, $birth_place, $birth_date, $mother_name, $pendidikan_terakhir, $disabilitas, $ktp_regency, $ktp_district, $ktp_village, $ktp_address, $current_regency, $current_district, $current_village, $current_address, $employee['id']]);
+            $stmt->execute([$full_name, $name_with_title, $employee_id_val, $niy, $nik, $gender, $marital_status, $birth_place, $birth_date, $mother_name, $pendidikan_terakhir, $disabilitas, $ktp_regency, $ktp_district, $ktp_village, $ktp_address, $current_regency, $current_district, $current_village, $current_address, $phone, $email, $employee['id']]);
             
             // Update session if name changed
             $_SESSION['nama_lengkap'] = $full_name;

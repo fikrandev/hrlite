@@ -299,6 +299,19 @@ if ($employee) {
                             </div>
                         </div>
 
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[0.65rem] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">No. HP (WA) <span class="text-red-500">*</span></label>
+                                <input type="text" name="phone" value="<?= htmlspecialchars($employee['phone'] ?? '') ?>" required
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-[0.65rem] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Email <span class="text-red-500">*</span></label>
+                                <input type="email" name="email" value="<?= htmlspecialchars($employee['email'] ?? '') ?>" required
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all">
+                            </div>
+                        </div>
+
                         <div class="pt-2">
                             <h4 class="text-xs font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Alamat Sesuai KTP</h4>
                             <div class="space-y-3">
