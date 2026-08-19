@@ -13,6 +13,68 @@ $can_absen_create = user_can('attendance_schedule', 'create', true);
 $can_absen_update = user_can('attendance_schedule', 'update', true);
 $can_absen_delete = user_can('attendance_schedule', 'delete', true);
 
+// Handle Get Rekap Detail via AJAX
+if (isset($_GET['action']) && $_GET['action'] == 'get_rekap_detail') {
+    header('Content-Type: application/json');
+    $employee_id = $_GET['employee_id'] ?? 0;
+    $start_date = $_GET['start_date'] ?? date('Y-m-01');
+    $end_date = $_GET['end_date'] ?? date('Y-m-t');
+
+    // Fetch details
+    $stmt = $pdo->prepare("
+        SELECT attendance_date, status, check_in_time 
+        FROM attendance_records 
+        WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+        AND status IN ('Terlambat', 'Izin', 'Sakit', 'Alpha')
+        ORDER BY attendance_date ASC
+    ");
+    $stmt->execute([$employee_id, $start_date, $end_date]);
+    $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $details = [
+        'Terlambat' => [],
+        'Izin' => [],
+        'Sakit' => [],
+        'Alpha' => []
+    ];
+    foreach ($records as $r) {
+        $details[$r['status']][] = $r;
+    }
+
+    // Fetch cuti
+    $leave_stmt = $pdo->prepare("
+        SELECT selected_dates 
+        FROM leave_requests 
+        WHERE employee_id = ? AND status = 'Disetujui'
+          AND start_date <= ? AND end_date >= ?
+    ");
+    $leave_stmt->execute([$employee_id, $end_date, $start_date]);
+    $leave_requests = $leave_stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $cuti_dates = [];
+    $start_ts = strtotime($start_date);
+    $end_ts = strtotime($end_date);
+    foreach ($leave_requests as $lr) {
+        $dates = explode(',', $lr['selected_dates']);
+        foreach ($dates as $d) {
+            $d = trim($d);
+            if (empty($d)) continue;
+            $d_ts = strtotime($d);
+            if ($d_ts >= $start_ts && $d_ts <= $end_ts) {
+                $cuti_dates[] = $d;
+            }
+        }
+    }
+    sort($cuti_dates);
+
+    echo json_encode([
+        'status' => 'success',
+        'details' => $details,
+        'cuti_dates' => $cuti_dates
+    ]);
+    exit;
+}
+
 $tab = isset($_GET['tab']) ? $_GET['tab'] : 'jadwal';
 
 $get_attendance_unit_coordinate_map = static function () {
@@ -1087,17 +1149,25 @@ require_once dirname(__DIR__) . '/layouts/header.php';
         <div class="bg-white rounded-[2.5rem] shadow-xl shadow-gray-200/50 border border-gray-100 overflow-hidden">
             <!-- Header with Filters -->
             <div
-                class="px-8 py-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/30">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-lg">
-                        <i class="fas fa-clipboard-list"></i>
+                class="px-8 py-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50/30">
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-lg shrink-0">
+                            <i class="fas fa-clipboard-list"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold text-gray-800">Rekap Absensi</h2>
+                            <p class="text-xs text-gray-400 font-medium">
+                                <?= format_date_indo($start_date) ?> s/d <?= format_date_indo($end_date) ?>
+                                <?= !empty($unit_filter) ? " • Unit: $unit_filter" : '' ?>
+                            </p>
+                        </div>
                     </div>
-                    <div>
-                        <h2 class="text-lg font-bold text-gray-800">Rekap Absensi</h2>
-                        <p class="text-xs text-gray-400 font-medium">
-                            <?= format_date_indo($start_date) ?> s/d <?= format_date_indo($end_date) ?>
-                            <?= !empty($unit_filter) ? " • Unit: $unit_filter" : '' ?>
-                        </p>
+                    <!-- Search Input -->
+                    <div class="relative w-full md:w-72">
+                        <input type="text" id="rekapSearch" placeholder="Cari Pegawai..."
+                            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-bold text-gray-700 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-sm">
+                        <i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
                     </div>
                 </div>
 
@@ -1196,12 +1266,15 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                             <th
                                 class="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest text-center">
                                 Alpha</th>
+                            <th
+                                class="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest text-center">
+                                Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-50">
+                    <tbody id="rekapTableBody" class="divide-y divide-gray-50">
                         <?php if (empty($recap_data)): ?>
-                            <tr>
-                                <td colspan="10" class="px-6 py-12 text-center">
+                            <tr class="empty-state">
+                                <td colspan="11" class="px-6 py-12 text-center">
                                     <div class="flex flex-col items-center gap-3">
                                         <div
                                             class="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center text-2xl text-gray-300">
@@ -1214,10 +1287,13 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                         <?php else: ?>
                             <?php $no = 1;
                             foreach ($recap_data as $row): ?>
-                                <tr class="hover:bg-blue-50/30 transition-colors">
+                                <tr class="hover:bg-blue-50/30 transition-colors" data-employee-name="<?= strtolower(htmlspecialchars($row['full_name'], ENT_QUOTES)) ?>">
                                     <td class="px-6 py-4 text-sm font-bold text-gray-400"><?= $no++ ?></td>
                                     <td class="px-6 py-4">
-                                        <p class="text-sm font-bold text-gray-800"><?= htmlspecialchars($row['full_name']) ?></p>
+                                        <button type="button" onclick="openDetailRekap(<?= $row['id'] ?>, '<?= htmlspecialchars($row['full_name'], ENT_QUOTES) ?>', '<?= $start_date ?>', '<?= $end_date ?>')" class="text-sm font-bold text-blue-600 hover:text-blue-800 hover:underline transition-colors text-left flex items-center gap-2 group">
+                                            <?= htmlspecialchars($row['full_name']) ?>
+                                            <i class="fas fa-external-link-alt text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                        </button>
                                     </td>
                                     <td class="px-6 py-4">
                                         <span class="px-3 py-1 rounded-lg bg-gray-100 text-gray-600 text-xs font-bold">
@@ -1265,6 +1341,11 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                                             class="inline-flex items-center justify-center w-10 h-10 rounded-xl <?= $row['total_alpha'] > 0 ? 'bg-rose-50 text-rose-600' : 'bg-gray-50 text-gray-400' ?> font-black text-sm">
                                             <?= $row['total_alpha'] ?>
                                         </span>
+                                    </td>
+                                    <td class="px-6 py-4 text-center">
+                                        <button type="button" onclick="openDetailRekap(<?= $row['id'] ?>, '<?= htmlspecialchars($row['full_name'], ENT_QUOTES) ?>', '<?= $start_date ?>', '<?= $end_date ?>')" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs transition-colors flex items-center gap-1 mx-auto">
+                                            <i class="fas fa-list"></i> Detail
+                                        </button>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -1790,14 +1871,34 @@ foreach ($attendance_unit_rows as $unit_row) {
 
     // Live Search
     document.addEventListener('DOMContentLoaded', function () {
-        const searchInput = document.getElementById('employeeSearch');
-        if (searchInput) {
-            searchInput.addEventListener('input', function (e) {
+        const employeeSearch = document.getElementById('employeeSearch');
+        if (employeeSearch) {
+            employeeSearch.addEventListener('input', function (e) {
                 const searchTerm = e.target.value.toLowerCase().trim();
                 const rows = document.querySelectorAll('tbody tr[data-employee-name]');
                 rows.forEach(row => {
-                    const name = row.getAttribute('data-employee-name');
-                    row.style.display = name.includes(searchTerm) ? '' : 'none';
+                    if (!row.closest('#rekapTableBody')) {
+                        const name = row.getAttribute('data-employee-name');
+                        row.style.display = name.includes(searchTerm) ? '' : 'none';
+                    }
+                });
+            });
+        }
+
+        // Live Search for Rekap Tab
+        const rekapSearch = document.getElementById('rekapSearch');
+        if (rekapSearch) {
+            rekapSearch.addEventListener('input', function (e) {
+                const searchTerm = e.target.value.toLowerCase();
+                const rows = document.querySelectorAll('#rekapTableBody tr:not(.empty-state)');
+                
+                rows.forEach(row => {
+                    const name = row.getAttribute('data-employee-name') || '';
+                    if (name.includes(searchTerm)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
                 });
             });
         }
@@ -1910,6 +2011,188 @@ foreach ($attendance_unit_rows as $unit_row) {
                     btn.disabled = false;
                 });
         });
+    }
+</script>
+
+<!-- Modal Detail Rekap -->
+<div id="modalDetailRekap" class="fixed inset-0 z-[999] hidden overflow-y-auto">
+    <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onclick="closeModal('modalDetailRekap')"></div>
+    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+        <div class="relative bg-white rounded-[2rem] text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:max-w-2xl sm:w-full border border-gray-100">
+            <div class="px-6 py-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <i class="fas fa-list-alt text-blue-500"></i> Detail Rekap Kehadiran
+                    </h3>
+                    <p class="text-xs text-gray-500 mt-1" id="detailRekapSubtitle">Memuat data...</p>
+                </div>
+                <button onclick="closeModal('modalDetailRekap')" class="text-gray-400 hover:text-gray-600 bg-white hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="p-6">
+                <!-- Action Buttons inside Modal -->
+                <div class="flex justify-end mb-4 hidden" id="detailRekapActionContainer">
+                    <a href="#" id="btnCetakDetailRekap" target="_blank" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-rose-500/20 active:scale-95 transition-all flex items-center gap-2">
+                        <i class="fas fa-print"></i> Cetak Detail
+                    </a>
+                </div>
+
+                <div id="detailRekapLoading" class="flex flex-col items-center justify-center py-10 hidden">
+                    <i class="fas fa-circle-notch fa-spin text-4xl text-blue-500 mb-4"></i>
+                    <p class="text-gray-500 text-sm font-bold">Mengambil data detail...</p>
+                </div>
+
+                <div id="detailRekapContent" class="space-y-6 hidden">
+                    <!-- Terlambat -->
+                    <div id="detailTerlambatContainer" class="hidden">
+                        <h4 class="text-sm font-bold text-amber-600 mb-3 flex items-center gap-2">
+                            <i class="fas fa-clock"></i> Terlambat (<span id="countTerlambat">0</span>)
+                        </h4>
+                        <div class="bg-amber-50 rounded-xl p-4 border border-amber-100">
+                            <ul id="listTerlambat" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Izin -->
+                    <div id="detailIzinContainer" class="hidden">
+                        <h4 class="text-sm font-bold text-indigo-600 mb-3 flex items-center gap-2">
+                            <i class="fas fa-envelope-open-text"></i> Izin (<span id="countIzin">0</span>)
+                        </h4>
+                        <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
+                            <ul id="listIzin" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Sakit -->
+                    <div id="detailSakitContainer" class="hidden">
+                        <h4 class="text-sm font-bold text-purple-600 mb-3 flex items-center gap-2">
+                            <i class="fas fa-briefcase-medical"></i> Sakit (<span id="countSakit">0</span>)
+                        </h4>
+                        <div class="bg-purple-50 rounded-xl p-4 border border-purple-100">
+                            <ul id="listSakit" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Cuti -->
+                    <div id="detailCutiContainer" class="hidden">
+                        <h4 class="text-sm font-bold text-orange-600 mb-3 flex items-center gap-2">
+                            <i class="fas fa-plane-departure"></i> Cuti (<span id="countCuti">0</span>)
+                        </h4>
+                        <div class="bg-orange-50 rounded-xl p-4 border border-orange-100">
+                            <ul id="listCuti" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Alpha -->
+                    <div id="detailAlphaContainer" class="hidden">
+                        <h4 class="text-sm font-bold text-rose-600 mb-3 flex items-center gap-2">
+                            <i class="fas fa-user-times"></i> Alpha (<span id="countAlpha">0</span>)
+                        </h4>
+                        <div class="bg-rose-50 rounded-xl p-4 border border-rose-100">
+                            <ul id="listAlpha" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
+                        </div>
+                    </div>
+
+                    <div id="detailEmptyState" class="hidden text-center py-8 text-gray-400 italic">
+                        Tidak ada catatan Terlambat, Izin, Sakit, Cuti, atau Alpha pada periode ini.
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right">
+                <button type="button" onclick="closeModal('modalDetailRekap')" class="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold transition-colors text-sm">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function formatDateIndo(dateStr) {
+        if(!dateStr) return '';
+        const d = new Date(dateStr + 'T00:00:00');
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
+        return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+    }
+
+    function openDetailRekap(employeeId, employeeName, startDate, endDate) {
+        const modal = document.getElementById('modalDetailRekap');
+        const subtitle = document.getElementById('detailRekapSubtitle');
+        const loading = document.getElementById('detailRekapLoading');
+        const content = document.getElementById('detailRekapContent');
+        
+        subtitle.innerHTML = `<strong>${employeeName}</strong> &middot; Periode: ${formatDateIndo(startDate)} - ${formatDateIndo(endDate)}`;
+        
+        // Show modal and loading state
+        modal.classList.remove('hidden');
+        loading.classList.remove('hidden');
+        content.classList.add('hidden');
+        document.getElementById('detailRekapActionContainer').classList.add('hidden');
+        
+        // Set Print Link
+        const btnCetak = document.getElementById('btnCetakDetailRekap');
+        btnCetak.href = `print_detail_absen.php?employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`;
+        
+        // Fetch details
+        fetch(`?action=get_rekap_detail&employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const d = data.details;
+                    const c = data.cuti_dates;
+                    let hasData = false;
+
+                    // Render helper
+                    const renderList = (idList, idCount, idContainer, items, formatter) => {
+                        const elList = document.getElementById(idList);
+                        const elCount = document.getElementById(idCount);
+                        const elContainer = document.getElementById(idContainer);
+                        
+                        elList.innerHTML = '';
+                        if (items && items.length > 0) {
+                            hasData = true;
+                            elCount.textContent = items.length;
+                            items.forEach(item => {
+                                const li = document.createElement('li');
+                                li.className = 'flex items-center gap-2';
+                                li.innerHTML = `<i class="fas fa-circle text-[8px] opacity-50"></i> ` + formatter(item);
+                                elList.appendChild(li);
+                            });
+                            elContainer.classList.remove('hidden');
+                        } else {
+                            elContainer.classList.add('hidden');
+                        }
+                    };
+
+                    renderList('listTerlambat', 'countTerlambat', 'detailTerlambatContainer', d['Terlambat'], item => `<b>${formatDateIndo(item.attendance_date)}</b> <span class="text-gray-400 text-xs">(${item.check_in_time ? item.check_in_time.substring(0,5) : '-'})</span>`);
+                    renderList('listIzin', 'countIzin', 'detailIzinContainer', d['Izin'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
+                    renderList('listSakit', 'countSakit', 'detailSakitContainer', d['Sakit'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
+                    renderList('listAlpha', 'countAlpha', 'detailAlphaContainer', d['Alpha'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
+                    renderList('listCuti', 'countCuti', 'detailCutiContainer', c, item => `<b>${formatDateIndo(item)}</b>`);
+
+                    const emptyState = document.getElementById('detailEmptyState');
+                    if (!hasData) {
+                        emptyState.classList.remove('hidden');
+                        document.getElementById('detailRekapActionContainer').classList.add('hidden');
+                    } else {
+                        emptyState.classList.add('hidden');
+                        document.getElementById('detailRekapActionContainer').classList.remove('hidden');
+                    }
+
+                    loading.classList.add('hidden');
+                    content.classList.remove('hidden');
+                } else {
+                    showToast('Gagal memuat detail rekap', 'error');
+                    closeModal('modalDetailRekap');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showToast('Terjadi kesalahan jaringan', 'error');
+                closeModal('modalDetailRekap');
+            });
     }
 </script>
 

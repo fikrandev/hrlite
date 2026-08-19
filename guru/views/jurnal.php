@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Jurnal View - Guru
  * Premium Mobile Redesign
@@ -62,12 +62,17 @@ if ($employee) {
                 1 AS is_delegated,
                 COALESCE(ts.hours_count, 1) AS hours_count
             FROM teacher_schedule_delegations d
-            JOIN teacher_izin_requests r ON r.id = d.izin_request_id
+            LEFT JOIN teacher_izin_requests r ON r.id = d.izin_request_id
+            LEFT JOIN leave_requests l ON l.id = d.leave_request_id
             JOIN teacher_schedules ts ON ts.id = d.schedule_id
             WHERE d.replacement_employee_id = ?
               AND d.delegation_date = CURDATE()
               AND d.delegation_status = 'Active'
-              AND r.status = 'Approved'
+              AND (
+                  (d.izin_request_id IS NOT NULL AND r.status = 'Approved')
+                  OR
+                  (d.leave_request_id IS NOT NULL AND l.status = 'Disetujui')
+              )
         ) AS sched
         LEFT JOIN teacher_journals tj
                ON tj.schedule_id = sched.schedule_id

@@ -152,7 +152,19 @@ function is_schedule_delegated_to_teacher($schedule_id, $replacement_employee_id
     $schedule_id = (int) $schedule_id; $replacement_employee_id = (int) $replacement_employee_id; $date = trim((string) $date);
     if ($schedule_id <= 0 || $replacement_employee_id <= 0 || $date === '' || !isset($pdo)) return false;
     try {
-        $stmt = $pdo->prepare("SELECT d.id FROM teacher_schedule_delegations d JOIN teacher_izin_requests r ON r.id = d.izin_request_id WHERE d.schedule_id = ? AND d.replacement_employee_id = ? AND d.delegation_date = ? AND d.delegation_status = 'Active' AND r.status = 'Approved' LIMIT 1");
+        $stmt = $pdo->prepare("
+            SELECT d.id 
+            FROM teacher_schedule_delegations d 
+            LEFT JOIN teacher_izin_requests r ON r.id = d.izin_request_id 
+            LEFT JOIN leave_requests l ON l.id = d.leave_request_id
+            WHERE d.schedule_id = ? AND d.replacement_employee_id = ? AND d.delegation_date = ? AND d.delegation_status = 'Active' 
+              AND (
+                  (d.izin_request_id IS NOT NULL AND r.status = 'Approved')
+                  OR
+                  (d.leave_request_id IS NOT NULL AND l.status = 'Disetujui')
+              )
+            LIMIT 1
+        ");
         $stmt->execute([$schedule_id, $replacement_employee_id, $date]); return (bool) $stmt->fetchColumn();
     } catch (Exception $e) { return false; }
 }

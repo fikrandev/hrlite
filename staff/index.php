@@ -819,6 +819,11 @@ if ($is_izin_post) {
             $time_end = null;
         }
 
+        // 1. Wajib upload foto bukti (mandatory upload)
+        if (empty($_FILES['izin_attachments']['name'][0])) {
+            redirect(APP_URL . '/staff?page=izin', 'error', 'Foto bukti wajib diupload.');
+        }
+
         try {
             // Handle file uploads
             $attachment_filenames = [];
@@ -848,6 +853,10 @@ if ($is_izin_post) {
                 }
             }
 
+            if (empty($attachment_filenames)) {
+                redirect(APP_URL . '/staff?page=izin', 'error', 'Foto bukti tidak valid atau terlalu besar (maksimal 2MB, JPG/PNG).');
+            }
+
             $attachments_json = !empty($attachment_filenames) ? json_encode($attachment_filenames) : null;
 
             $payload = [
@@ -858,8 +867,8 @@ if ($is_izin_post) {
                 'time_end' => $time_end,
                 'reason' => $reason,
                 'replacement_employee_id' => $replacement_employee_id,
-                'status' => 'Pending',
-                'approval_role' => 'Kepala Sekolah',
+                'status' => 'Approved',
+                'approval_role' => 'Auto Approved',
                 'created_by_user_id' => (int) ($_SESSION['user_id'] ?? 0),
                 'attachments' => $attachments_json,
                 'schedule_replacements' => (!empty($schedule_replacements) ? json_encode($schedule_replacements) : null)
@@ -901,14 +910,106 @@ if ($is_izin_post) {
                 throw new Exception($last_error !== '' ? $last_error : 'Tidak dapat menyimpan izin ke database.');
             }
 
+            $request_id = (int) $pdo->lastInsertId();
+
+            // Perform instant delegation and approval side effects for staff
+            // 1. Auto-set attendance to "Izin" for izin_type = tidak_masuk
+            if ($izin_type === 'tidak_masuk') {
+                $stmtCheckAtt = $pdo->prepare("SELECT id FROM attendance_records WHERE employee_id = ? AND attendance_date = ? LIMIT 1");
+                $stmtCheckAtt->execute([$employee['id'], $izin_date]);
+                $existing_att_id = (int) ($stmtCheckAtt->fetchColumn() ?: 0);
+
+                if ($existing_att_id > 0) {
+                    $pdo->prepare("UPDATE attendance_records SET status = 'Izin', updated_at = NOW() WHERE id = ?")->execute([$existing_att_id]);
+                } else {
+                    $pdo->prepare("INSERT INTO attendance_records (employee_id, attendance_date, status) VALUES (?, ?, 'Izin')")->execute([$employee['id'], $izin_date]);
+                }
+            }
+
+            // 2. Fetch all schedules of the employee for the date (from staff_schedules)
+            $day_name = get_indo_day_name($izin_date);
+            $sched_sql = "SELECT * FROM staff_schedules WHERE employee_id = ? AND day = ?";
+            $sched_params = [$employee['id'], $day_name];
+            if ($izin_type === 'keluar_kelas' || $izin_type === 'keluar_sekolah') {
+                if (!empty($time_start) && !empty($time_end)) {
+                    $sched_sql .= " AND NOT (end_time <= ? OR start_time >= ?)";
+                    $sched_params[] = $time_start;
+                    $sched_params[] = $time_end;
+                }
+            }
+            $sched_stmt = $pdo->prepare($sched_sql);
+            $sched_stmt->execute($sched_params);
+            $day_schedules = $sched_stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            // 3. Auto set journals as Off (from staff_journals)
+            $stmtCheckJournal = $pdo->prepare("SELECT id FROM staff_journals WHERE employee_id = ? AND schedule_id = ? AND journal_date = ? LIMIT 1");
+            $stmtUpdateJournal = $pdo->prepare("UPDATE staff_journals SET status = 'Off', activity = ?, class_name = ?, subject = ?, duty_role_label = ?, izin_request_id = ?, updated_at = NOW() WHERE id = ?");
+            $stmtInsertJournal = $pdo->prepare("INSERT INTO staff_journals (employee_id, schedule_id, izin_request_id, journal_date, class_name, subject, activity, status, duty_role_label) VALUES (?, ?, ?, ?, ?, ?, ?, 'Off', ?)");
+            $off_note = 'Off karena izin disetujui otomatis.';
+
+            // 4. Delegations (table name is teacher_schedule_delegations)
+            $stmtDelegation = $pdo->prepare("
+                INSERT INTO teacher_schedule_delegations
+                    (izin_request_id, delegation_date, schedule_id, source_employee_id, replacement_employee_id, delegation_status, created_by_user_id)
+                VALUES
+                    (?, ?, ?, ?, ?, 'Active', ?)
+                ON DUPLICATE KEY UPDATE
+                    izin_request_id = VALUES(izin_request_id),
+                    source_employee_id = VALUES(source_employee_id),
+                    replacement_employee_id = VALUES(replacement_employee_id),
+                    delegation_status = 'Active',
+                    created_by_user_id = VALUES(created_by_user_id),
+                    updated_at = CURRENT_TIMESTAMP
+            ");
+
+            foreach ($day_schedules as $schedule) {
+                $sched_id = (int) $schedule['id'];
+                $class_name = (string) ($schedule['unit'] ?? ''); // staff uses unit instead of class_name
+                $subject = (string) ($schedule['activity'] ?? '');
+                $duty_label = get_effective_duty_role_label($schedule['duty_role'] ?? '', false);
+
+                // Update journal for original employee
+                $stmtCheckJournal->execute([$employee['id'], $sched_id, $izin_date]);
+                $existing_journal_id = (int) ($stmtCheckJournal->fetchColumn() ?: 0);
+                if ($existing_journal_id > 0) {
+                    $stmtUpdateJournal->execute([$off_note, $class_name, $subject, $duty_label, $request_id, $existing_journal_id]);
+                } else {
+                    $stmtInsertJournal->execute([
+                        $employee['id'],
+                        $sched_id,
+                        $request_id,
+                        $izin_date,
+                        $class_name,
+                        $subject,
+                        $off_note,
+                        $duty_label
+                    ]);
+                }
+
+                // Create delegation
+                // Check if there is a specific substitute for this schedule in $schedule_replacements
+                // Fallback to global $replacement_employee_id
+                $rep_id = $schedule_replacements[$sched_id] ?? $replacement_employee_id;
+                if ($rep_id > 0 && $rep_id !== (int)$employee['id']) {
+                    $stmtDelegation->execute([
+                        $request_id,
+                        $izin_date,
+                        $sched_id,
+                        $employee['id'],
+                        $rep_id,
+                        (int) ($_SESSION['user_id'] ?? 0)
+                    ]);
+                }
+            }
+
             // AJAX: return JSON
             if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
                 header('Content-Type: application/json');
-                echo json_encode(['success' => true, 'message' => 'Pengajuan izin berhasil dikirim ke Kepala Sekolah.']);
+                echo json_encode(['success' => true, 'message' => 'Pengajuan izin berhasil diproses secara otomatis.']);
                 exit;
             }
 
-            redirect(APP_URL . '/staff?page=izin', 'success', 'Pengajuan izin berhasil dikirim ke Kepala Sekolah.');
+            redirect(APP_URL . '/staff?page=izin', 'success', 'Pengajuan izin berhasil diproses secara otomatis.');
         } catch (Throwable $e) {
             if (function_exists('sims_log')) {
                 sims_log('IZIN_REQUEST_ERROR', $e->getMessage(), [

@@ -208,7 +208,7 @@ $type_labels = [
 
             <!-- Lampiran Bukti -->
             <div>
-                <label class="block text-[0.6rem] font-black text-slate-400 uppercase tracking-widest mb-1">Lampiran <span class="text-slate-300">(opsional)</span></label>
+                <label class="block text-[0.6rem] font-black text-slate-400 uppercase tracking-widest mb-1">Lampiran <span class="text-red-400">*</span></label>
                 <p style="font-size:0.62rem; font-weight:600; color:#94a3b8; margin:0 0 8px; line-height:1.5;">Silahkan tambahkan screenshot bukti izin atau bukti mengganti</p>
                 <div id="attachmentArea" style="border:1.5px dashed #cbd5e1; border-radius:12px; padding:16px; background:#f8fafc; text-align:center; cursor:pointer; transition:all 0.2s;" onclick="document.getElementById('izinFiles').click()">
                     <i class="fas fa-cloud-arrow-up" style="font-size:1.5rem; color:#94a3b8; margin-bottom:6px; display:block;"></i>
@@ -913,6 +913,22 @@ function closeIzinDetail() {
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
             if (submitting) return;
+
+            // Enforce file upload
+            if (selectedFiles.length === 0) {
+                if (typeof Notify !== 'undefined') {
+                    Notify.show({
+                        type: 'error',
+                        title: 'Foto Bukti Wajib!',
+                        message: 'Harap upload foto bukti terlebih dahulu.',
+                        autoDismiss: 3000
+                    });
+                } else {
+                    alert('Harap upload foto bukti terlebih dahulu.');
+                }
+                return;
+            }
+
             submitting = true;
 
             // Auto-sync modalSelections to hidden inputs (in case guru didn't click Simpan)
