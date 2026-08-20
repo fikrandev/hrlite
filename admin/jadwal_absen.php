@@ -2023,7 +2023,7 @@ foreach ($attendance_unit_rows as $unit_row) {
 <div id="modalDetailRekap" class="fixed inset-0 z-[999] hidden overflow-y-auto">
     <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onclick="closeModal('modalDetailRekap')"></div>
     <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
-        <div class="relative bg-white rounded-[2rem] text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:max-w-2xl sm:w-full border border-gray-100">
+        <div class="relative bg-white rounded-[2rem] text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:max-w-5xl sm:w-full border border-gray-100">
             <div class="px-6 py-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -2110,75 +2110,76 @@ foreach ($attendance_unit_rows as $unit_row) {
                         currentMonth.setMonth(currentMonth.getMonth() + 1);
                     }
                     
-                    let html = '';
+                    let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
                     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
                     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
                     
                     months.forEach(month => {
-                        html += `<div class="bg-white rounded-xl border border-gray-200 overflow-hidden mb-4 shadow-sm">
-                                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-200 font-bold text-gray-700 text-center">
+                        html += `<div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm flex flex-col">
+                                    <div class="bg-gray-50 px-4 py-3 border-b border-gray-200 font-bold text-gray-700 text-center">
                                         ${monthNames[month.getMonth()]} ${month.getFullYear()}
                                     </div>
-                                    <div class="grid grid-cols-7 text-center border-b border-gray-200 text-xs font-semibold text-gray-500 bg-gray-50">`;
+                                    <div class="grid grid-cols-7 text-center text-xs font-semibold text-gray-400 bg-white pt-4 pb-2">`;
                         
                         dayNames.forEach(day => {
-                            html += `<div class="py-2 border-r border-gray-200 last:border-r-0">${day}</div>`;
+                            html += `<div class="py-1">${day}</div>`;
                         });
                         
-                        html += `</div><div class="grid grid-cols-7 text-center text-sm">`;
+                        html += `</div><div class="grid grid-cols-7 gap-1 p-3 text-center text-sm bg-white mb-2">`;
                         
                         const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
                         const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
                         
                         for (let j = 0; j < firstDay; j++) {
-                            html += `<div class="py-3 border-r border-b border-gray-100 bg-gray-50/50"></div>`;
+                            html += `<div></div>`;
                         }
                         
                         for (let j = 1; j <= daysInMonth; j++) {
                             const dateStr = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
                             const cellDate = new Date(dateStr + 'T00:00:00');
                             
-                            let bgClass = 'hover:bg-gray-50';
+                            let bgClass = '';
                             let title = '';
                             
                             if (i.includes(dateStr)) {
-                                bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600';
+                                bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600 shadow-sm';
                                 title = 'Tidak Hadir (Izin)';
                             } else if (c.includes(dateStr)) {
-                                bgClass = 'bg-gray-400 text-white font-bold hover:bg-gray-500';
+                                bgClass = 'bg-gray-400 text-white font-bold hover:bg-gray-500 shadow-sm';
                                 title = 'Cuti';
                             } else if (d[dateStr]) {
                                 const status = d[dateStr].status;
                                 if (status === 'Terlambat') {
-                                    bgClass = 'bg-amber-400 text-amber-900 font-bold hover:bg-amber-500';
+                                    bgClass = 'bg-amber-400 text-amber-900 font-bold hover:bg-amber-500 shadow-sm';
                                     title = 'Terlambat (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
                                 } else if (status === 'Hadir') {
-                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600';
+                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600 shadow-sm';
                                     title = 'Hadir (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
                                 } else if (status === 'Alpha') {
-                                    bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600';
+                                    bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600 shadow-sm';
                                     title = 'Alpha';
                                 } else if (status === 'Izin') {
-                                    bgClass = 'bg-indigo-500 text-white font-bold hover:bg-indigo-600';
+                                    bgClass = 'bg-indigo-500 text-white font-bold hover:bg-indigo-600 shadow-sm';
                                     title = 'Izin (Lainnya)';
                                 } else if (status === 'Sakit') {
-                                    bgClass = 'bg-purple-500 text-white font-bold hover:bg-purple-600';
+                                    bgClass = 'bg-purple-500 text-white font-bold hover:bg-purple-600 shadow-sm';
                                     title = 'Sakit';
                                 } else {
-                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600';
+                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600 shadow-sm';
                                     title = status;
                                 }
                             } else {
                                 if (cellDate < start || cellDate > end) {
-                                    bgClass = 'bg-gray-50/50 text-gray-300';
+                                    bgClass = 'text-gray-300';
                                 } else {
+                                    bgClass = 'bg-gray-50 hover:bg-gray-100 text-gray-700';
                                     if (cellDate.getDay() === 0 || cellDate.getDay() === 6) {
-                                        bgClass += ' text-rose-500';
+                                        bgClass += ' text-rose-500 font-bold';
                                     }
                                 }
                             }
                             
-                            html += `<div class="py-3 border-r border-b border-gray-100 transition-colors cursor-default ${bgClass}" title="${title}">
+                            html += `<div class="aspect-square flex items-center justify-center rounded-full transition-colors cursor-default ${bgClass}" title="${title}">
                                         ${j}
                                      </div>`;
                         }
@@ -2187,12 +2188,14 @@ foreach ($attendance_unit_rows as $unit_row) {
                         const remainingCells = (7 - (totalCells % 7)) % 7;
                         if (remainingCells !== 7 && remainingCells !== 0) {
                             for (let j = 0; j < remainingCells; j++) {
-                                html += `<div class="py-3 border-r border-b border-gray-100 bg-gray-50/50 last:border-r-0"></div>`;
+                                html += `<div></div>`;
                             }
                         }
                         
                         html += `</div></div>`;
                     });
+                    
+                    html += `</div>`; // Close grid container
                     
                     html += `
                         <div class="flex flex-wrap gap-4 justify-center text-xs mt-6 mb-2">
