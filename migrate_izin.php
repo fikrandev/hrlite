@@ -5,6 +5,12 @@
  */
 
 require_once 'config/config.php';
+require_once 'config/database.php';
+
+// Disable the global exception handler temporarily so we can see raw errors
+restore_exception_handler();
+restore_error_handler();
+ini_set('display_errors', '1');
 
 echo "<h2>Migrasi Tabel Izin Guru</h2>";
 echo "<pre>";

@@ -617,8 +617,14 @@ if ($is_izin_post) {
 
                 $file_count = count($_FILES['izin_attachments']['name']);
                 for ($i = 0; $i < min($file_count, $max_files); $i++) {
-                    if ($_FILES['izin_attachments']['error'][$i] !== UPLOAD_ERR_OK) continue;
-                    if (!in_array($_FILES['izin_attachments']['type'][$i], $allowed_types)) continue;
+                    if ($_FILES['izin_attachments']['error'][$i] !== UPLOAD_ERR_OK) {
+                        $_SESSION['upload_error_debug'] = "Gagal upload (Kode Error PHP: " . $_FILES['izin_attachments']['error'][$i] . ").";
+                        continue;
+                    }
+                    if (!in_array($_FILES['izin_attachments']['type'][$i], $allowed_types)) {
+                        $_SESSION['upload_error_debug'] = "Tipe file tidak diizinkan: " . $_FILES['izin_attachments']['type'][$i];
+                        continue;
+                    }
 
                     $ext = pathinfo($_FILES['izin_attachments']['name'][$i], PATHINFO_EXTENSION);
                     $file_size = $_FILES['izin_attachments']['size'][$i];
@@ -632,6 +638,8 @@ if ($is_izin_post) {
                         if (function_exists('auto_compress_image')) {
                             if (auto_compress_image($tmp_name, $dest)) {
                                 $attachment_filenames[] = $filename;
+                            } else {
+                                $_SESSION['upload_error_debug'] = "Gagal mengompres gambar. Pastikan ekstensi GD aktif.";
                             }
                         }
                     } else {
@@ -641,13 +649,17 @@ if ($is_izin_post) {
                         
                         if (move_uploaded_file($tmp_name, $dest)) {
                             $attachment_filenames[] = $filename;
+                        } else {
+                            $_SESSION['upload_error_debug'] = "Gagal memindahkan file ke direktori tujuan (izin_attachments). Cek hak akses/permission folder (CHMOD 775/777).";
                         }
                     }
                 }
             }
 
             if (empty($attachment_filenames)) {
-                redirect(APP_URL . '/guru?page=izin', 'error', 'Foto bukti tidak valid atau terlalu besar (maksimal 2MB, JPG/PNG).');
+                $debug_msg = $_SESSION['upload_error_debug'] ?? 'Foto bukti tidak valid atau terlalu besar (maksimal 2MB, JPG/PNG).';
+                unset($_SESSION['upload_error_debug']);
+                redirect(APP_URL . '/guru?page=izin', 'error', $debug_msg);
             }
 
             $attachments_json = !empty($attachment_filenames) ? json_encode($attachment_filenames) : null;
