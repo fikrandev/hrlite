@@ -2110,22 +2110,22 @@ foreach ($attendance_unit_rows as $unit_row) {
                         currentMonth.setMonth(currentMonth.getMonth() + 1);
                     }
                     
-                    let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
+                    let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
                     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
                     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
                     
                     months.forEach(month => {
-                        html += `<div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm flex flex-col">
-                                    <div class="bg-gray-50 px-4 py-3 border-b border-gray-200 font-bold text-gray-700 text-center">
+                        html += `<div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm flex flex-col">
+                                    <div class="bg-gray-50 px-3 py-2 border-b border-gray-200 font-bold text-gray-700 text-center text-sm">
                                         ${monthNames[month.getMonth()]} ${month.getFullYear()}
                                     </div>
-                                    <div class="grid grid-cols-7 text-center text-xs font-semibold text-gray-400 bg-white pt-4 pb-2">`;
+                                    <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-gray-400 bg-white pt-2 pb-1">`;
                         
                         dayNames.forEach(day => {
-                            html += `<div class="py-1">${day}</div>`;
+                            html += `<div>${day}</div>`;
                         });
                         
-                        html += `</div><div class="grid grid-cols-7 gap-1 p-3 text-center text-sm bg-white mb-2">`;
+                        html += `</div><div class="grid grid-cols-7 gap-[2px] p-2 text-center text-xs bg-white mb-1">`;
                         
                         const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
                         const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -2179,7 +2179,7 @@ foreach ($attendance_unit_rows as $unit_row) {
                                 }
                             }
                             
-                            html += `<div class="aspect-square flex items-center justify-center rounded-full transition-colors cursor-default ${bgClass}" title="${title}">
+                            html += `<div class="aspect-square flex items-center justify-center rounded-lg transition-colors cursor-default ${bgClass}" title="${title}">
                                         ${j}
                                      </div>`;
                         }
