@@ -2172,9 +2172,24 @@ foreach ($attendance_unit_rows as $unit_row) {
                                 if (cellDate < start || cellDate > end) {
                                     bgClass = 'text-gray-300';
                                 } else {
-                                    bgClass = 'bg-gray-50 hover:bg-gray-100 text-gray-700';
-                                    if (cellDate.getDay() === 0 || cellDate.getDay() === 6) {
-                                        bgClass += ' text-rose-500 font-bold';
+                                    if (cellDate.getDay() === 0) {
+                                        // Minggu tetap tanggal merah
+                                        bgClass = 'bg-gray-50 hover:bg-gray-100 text-rose-500 font-bold';
+                                        title = 'Libur (Minggu)';
+                                    } else if (cellDate.getDay() === 6) {
+                                        // Sabtu jangan tanggal merah
+                                        bgClass = 'bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold';
+                                        title = 'Sabtu';
+                                    } else {
+                                        // Hari kerja tapi kosong
+                                        const today = new Date();
+                                        today.setHours(0, 0, 0, 0);
+                                        if (cellDate <= today) {
+                                            bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600 shadow-sm';
+                                            title = 'Alpha / Tidak Hadir';
+                                        } else {
+                                            bgClass = 'bg-gray-50 hover:bg-gray-100 text-gray-700';
+                                        }
                                     }
                                 }
                             }
