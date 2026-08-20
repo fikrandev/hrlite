@@ -840,15 +840,30 @@ if ($is_izin_post) {
                 $file_count = count($_FILES['izin_attachments']['name']);
                 for ($i = 0; $i < min($file_count, $max_files); $i++) {
                     if ($_FILES['izin_attachments']['error'][$i] !== UPLOAD_ERR_OK) continue;
-                    if ($_FILES['izin_attachments']['size'][$i] > $max_size) continue;
                     if (!in_array($_FILES['izin_attachments']['type'][$i], $allowed_types)) continue;
 
                     $ext = pathinfo($_FILES['izin_attachments']['name'][$i], PATHINFO_EXTENSION);
-                    $filename = 'izin_' . (int)$employee['id'] . '_' . date('Ymd_His') . '_' . $i . '.' . strtolower($ext);
-                    $dest = $upload_dir . '/' . $filename;
-
-                    if (move_uploaded_file($_FILES['izin_attachments']['tmp_name'][$i], $dest)) {
-                        $attachment_filenames[] = $filename;
+                    $file_size = $_FILES['izin_attachments']['size'][$i];
+                    $tmp_name = $_FILES['izin_attachments']['tmp_name'][$i];
+                    
+                    if ($file_size > $max_size) {
+                        // Compress the image and save it as JPG for better compression
+                        $filename = 'izin_' . (int)$employee['id'] . '_' . date('Ymd_His') . '_' . $i . '.jpg';
+                        $dest = $upload_dir . '/' . $filename;
+                        
+                        if (function_exists('auto_compress_image')) {
+                            if (auto_compress_image($tmp_name, $dest)) {
+                                $attachment_filenames[] = $filename;
+                            }
+                        }
+                    } else {
+                        // Keep original extension if not over max size
+                        $filename = 'izin_' . (int)$employee['id'] . '_' . date('Ymd_His') . '_' . $i . '.' . strtolower($ext);
+                        $dest = $upload_dir . '/' . $filename;
+                        
+                        if (move_uploaded_file($tmp_name, $dest)) {
+                            $attachment_filenames[] = $filename;
+                        }
                     }
                 }
             }

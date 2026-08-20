@@ -243,3 +243,72 @@ function csrf_regenerate()
         setcookie('sims_csrf_token', $_SESSION['csrf_token'], $expires, $cookie_path, '', $is_https, true);
     }
 }
+
+/**
+ * Automatically compress image to ~500KB or lower if it's over a certain threshold.
+ * It resizes dimensions and reduces JPEG quality to bring down size.
+ */
+function auto_compress_image($source, $destination)
+{
+    $info = @getimagesize($source);
+    if (!$info) return false;
+
+    // Load image based on mime type
+    if ($info['mime'] == 'image/jpeg') {
+        $image = @imagecreatefromjpeg($source);
+    } elseif ($info['mime'] == 'image/png') {
+        $image = @imagecreatefrompng($source);
+    } elseif ($info['mime'] == 'image/gif') {
+        $image = @imagecreatefromgif($source);
+    } else {
+        return false;
+    }
+
+    if (!$image) return false;
+
+    // Calculate dimensions
+    $width = $info[0];
+    $height = $info[1];
+    
+    // Target dimensions if too large (e.g. max 1280x1280)
+    $max_dim = 1280;
+    if ($width > $max_dim || $height > $max_dim) {
+        if ($width > $height) {
+            $new_width = $max_dim;
+            $new_height = floor($height * ($max_dim / $width));
+        } else {
+            $new_height = $max_dim;
+            $new_width = floor($width * ($max_dim / $height));
+        }
+        
+        $new_image = imagecreatetruecolor($new_width, $new_height);
+        
+        // Handle transparency for PNG
+        if ($info['mime'] == 'image/png' || $info['mime'] == 'image/gif') {
+            imagealphablending($new_image, false);
+            imagesavealpha($new_image, true);
+            $transparent = imagecolorallocatealpha($new_image, 255, 255, 255, 127);
+            imagefilledrectangle($new_image, 0, 0, $new_width, $new_height, $transparent);
+        }
+        
+        imagecopyresampled($new_image, $image, 0, 0, 0, 0, $new_width, $new_height, $width, $height);
+        imagedestroy($image);
+        $image = $new_image;
+    }
+
+    $ext = strtolower(pathinfo($destination, PATHINFO_EXTENSION));
+    
+    if ($ext === 'png') {
+        // Since PNG is lossless, compression might not hit 500kb.
+        // We will save as PNG, 9 is highest compression (0-9).
+        $result = imagepng($image, $destination, 9);
+    } elseif ($ext === 'gif') {
+        $result = imagegif($image, $destination);
+    } else {
+        // Save as JPG with quality 70 (usually < 500kb for 1280px)
+        $result = imagejpeg($image, $destination, 70);
+    }
+
+    imagedestroy($image);
+    return $result;
+}

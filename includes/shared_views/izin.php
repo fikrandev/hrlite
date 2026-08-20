@@ -213,7 +213,7 @@ $type_labels = [
                 <div id="attachmentArea" style="border:1.5px dashed #cbd5e1; border-radius:12px; padding:16px; background:#f8fafc; text-align:center; cursor:pointer; transition:all 0.2s;" onclick="document.getElementById('izinFiles').click()">
                     <i class="fas fa-cloud-arrow-up" style="font-size:1.5rem; color:#94a3b8; margin-bottom:6px; display:block;"></i>
                     <p style="font-size:0.68rem; font-weight:700; color:#64748b; margin:0;">Tap untuk upload gambar</p>
-                    <p style="font-size:0.58rem; font-weight:600; color:#94a3b8; margin:4px 0 0;">JPG, PNG, JPEG • Maks 5 file • Maks 2MB/file</p>
+                    <p style="font-size:0.58rem; font-weight:600; color:#94a3b8; margin:4px 0 0;">JPG, PNG, JPEG • Maks 5 file (Otomatis compress)</p>
                 </div>
                 <input type="file" id="izinFiles" name="izin_attachments[]" multiple accept="image/jpeg,image/png,image/jpg" style="display:none;">
                 <div id="previewGrid" style="display:none; margin-top:10px; display:grid; grid-template-columns:repeat(3,1fr); gap:8px;"></div>
@@ -894,12 +894,8 @@ function closeIzinDetail() {
                     selectedFiles.push(compressedFile);
                 } catch (e) {
                     console.error('Image compression failed', e);
-                    // Fallback
-                    if (f.size > 2 * 1024 * 1024) {
-                        if (typeof Toast !== 'undefined') Toast.show('File ' + f.name + ' melebihi 2MB', 'error');
-                    } else {
-                        selectedFiles.push(f);
-                    }
+                    // Fallback to original file, backend will handle compression if > 2MB
+                    selectedFiles.push(f);
                 }
             }
             
