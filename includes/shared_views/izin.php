@@ -827,21 +827,83 @@ function closeIzinDetail() {
     let selectedFiles = [];
 
     if (fileInput && previewGrid) {
-        fileInput.addEventListener('change', function() {
+        // Image Compression Helper
+        const compressImage = (file, maxSizeKB) => {
+            return new Promise((resolve, reject) => {
+                const maxSize = maxSizeKB * 1024;
+                if (file.size <= maxSize) return resolve(file);
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let { width, height } = img;
+                        const maxDim = 1200;
+
+                        if (width > height && width > maxDim) {
+                            height *= maxDim / width;
+                            width = maxDim;
+                        } else if (height > maxDim) {
+                            width *= maxDim / height;
+                            height = maxDim;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        let quality = 0.9;
+                        const tryCompress = () => {
+                            canvas.toBlob((blob) => {
+                                if (blob.size <= maxSize || quality <= 0.2) {
+                                    resolve(new File([blob], file.name, { type: 'image/jpeg', lastModified: Date.now() }));
+                                } else {
+                                    quality -= 0.15;
+                                    tryCompress();
+                                }
+                            }, 'image/jpeg', quality);
+                        };
+                        tryCompress();
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        };
+
+        fileInput.addEventListener('change', async function() {
             const newFiles = Array.from(this.files);
-            // Add new files (limit 5 total)
-            newFiles.forEach(f => {
-                if (selectedFiles.length >= 5) return;
-                if (f.size > 2 * 1024 * 1024) {
-                    if (typeof Toast !== 'undefined') Toast.show('File ' + f.name + ' melebihi 2MB', 'error');
-                    return;
-                }
+            
+            // Show loading visually on attachArea if exists
+            if (attachArea) attachArea.style.opacity = '0.5';
+            
+            for (let f of newFiles) {
+                if (selectedFiles.length >= 5) break;
                 if (!f.type.match(/^image\/(jpeg|png|jpg)$/)) {
                     if (typeof Toast !== 'undefined') Toast.show('File harus berformat gambar (JPG/PNG)', 'error');
-                    return;
+                    continue;
                 }
-                selectedFiles.push(f);
-            });
+                
+                try {
+                    // Compress to max 500KB
+                    const compressedFile = await compressImage(f, 500);
+                    selectedFiles.push(compressedFile);
+                } catch (e) {
+                    console.error('Image compression failed', e);
+                    // Fallback
+                    if (f.size > 2 * 1024 * 1024) {
+                        if (typeof Toast !== 'undefined') Toast.show('File ' + f.name + ' melebihi 2MB', 'error');
+                    } else {
+                        selectedFiles.push(f);
+                    }
+                }
+            }
+            
+            if (attachArea) attachArea.style.opacity = '1';
             renderPreviews();
             syncFileInput();
         });

@@ -37,14 +37,27 @@ if (ini_get('session.use_cookies')) {
             'samesite' => $params['samesite'] ?? 'Lax'
         ]);
     } else {
-        setcookie(session_name(), '', time() - 86400, $c_path, $c_domain, $c_secure, $c_httponly);
+        setcookie(session_name(), '', time() - 42000, $c_path, $c_domain, $c_secure, $c_httponly);
     }
-    
-    // Fallback: forcefully delete on root path as well just in case
-    setcookie(session_name(), '', time() - 86400, '/');
 }
 
-// 6. Hard delete remember me cookie just to be absolutely sure
+// 6. Delete CSRF token cookie
+$cookie_path = defined('APP_BASE_PATH') && APP_BASE_PATH !== '' ? APP_BASE_PATH : '/';
+$is_https = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+if (PHP_VERSION_ID >= 70300) {
+    setcookie('sims_csrf_token', '', [
+        'expires' => time() - 3600,
+        'path' => $cookie_path,
+        'domain' => '',
+        'secure' => $is_https,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+} else {
+    setcookie('sims_csrf_token', '', time() - 3600, $cookie_path, '', $is_https, true);
+}
+
+// 7. Hard delete remember me cookie just to be absolutely sure
 $rem_cookie = function_exists('remember_login_cookie_name') ? remember_login_cookie_name() : 'sims_remember';
 setcookie($rem_cookie, '', time() - 86400, '/');
 if (function_exists('auth_cookie_path')) {

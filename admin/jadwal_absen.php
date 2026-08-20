@@ -20,26 +20,30 @@ if (isset($_GET['action']) && $_GET['action'] == 'get_rekap_detail') {
     $start_date = $_GET['start_date'] ?? date('Y-m-01');
     $end_date = $_GET['end_date'] ?? date('Y-m-t');
 
-    // Fetch details
+    // Fetch details (all attendance statuses)
     $stmt = $pdo->prepare("
         SELECT attendance_date, status, check_in_time 
         FROM attendance_records 
         WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
-        AND status IN ('Terlambat', 'Izin', 'Sakit', 'Alpha')
         ORDER BY attendance_date ASC
     ");
     $stmt->execute([$employee_id, $start_date, $end_date]);
     $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $details = [
-        'Terlambat' => [],
-        'Izin' => [],
-        'Sakit' => [],
-        'Alpha' => []
-    ];
+    $details = [];
     foreach ($records as $r) {
-        $details[$r['status']][] = $r;
+        $details[$r['attendance_date']] = $r;
     }
+
+    // Fetch Izin Tidak Masuk
+    $izin_stmt = $pdo->prepare("
+        SELECT izin_date 
+        FROM teacher_izin_requests 
+        WHERE employee_id = ? AND status = 'Approved' AND izin_type = 'tidak_masuk'
+          AND izin_date BETWEEN ? AND ?
+    ");
+    $izin_stmt->execute([$employee_id, $start_date, $end_date]);
+    $izin_tidak_masuk = $izin_stmt->fetchAll(PDO::FETCH_COLUMN);
 
     // Fetch cuti
     $leave_stmt = $pdo->prepare("
@@ -70,7 +74,8 @@ if (isset($_GET['action']) && $_GET['action'] == 'get_rekap_detail') {
     echo json_encode([
         'status' => 'success',
         'details' => $details,
-        'cuti_dates' => $cuti_dates
+        'cuti_dates' => $cuti_dates,
+        'izin_tidak_masuk' => $izin_tidak_masuk
     ]);
     exit;
 }
@@ -2044,60 +2049,8 @@ foreach ($attendance_unit_rows as $unit_row) {
                     <p class="text-gray-500 text-sm font-bold">Mengambil data detail...</p>
                 </div>
 
-                <div id="detailRekapContent" class="space-y-6 hidden">
-                    <!-- Terlambat -->
-                    <div id="detailTerlambatContainer" class="hidden">
-                        <h4 class="text-sm font-bold text-amber-600 mb-3 flex items-center gap-2">
-                            <i class="fas fa-clock"></i> Terlambat (<span id="countTerlambat">0</span>)
-                        </h4>
-                        <div class="bg-amber-50 rounded-xl p-4 border border-amber-100">
-                            <ul id="listTerlambat" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
-                        </div>
-                    </div>
-
-                    <!-- Izin -->
-                    <div id="detailIzinContainer" class="hidden">
-                        <h4 class="text-sm font-bold text-indigo-600 mb-3 flex items-center gap-2">
-                            <i class="fas fa-envelope-open-text"></i> Izin (<span id="countIzin">0</span>)
-                        </h4>
-                        <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
-                            <ul id="listIzin" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
-                        </div>
-                    </div>
-
-                    <!-- Sakit -->
-                    <div id="detailSakitContainer" class="hidden">
-                        <h4 class="text-sm font-bold text-purple-600 mb-3 flex items-center gap-2">
-                            <i class="fas fa-briefcase-medical"></i> Sakit (<span id="countSakit">0</span>)
-                        </h4>
-                        <div class="bg-purple-50 rounded-xl p-4 border border-purple-100">
-                            <ul id="listSakit" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
-                        </div>
-                    </div>
-
-                    <!-- Cuti -->
-                    <div id="detailCutiContainer" class="hidden">
-                        <h4 class="text-sm font-bold text-orange-600 mb-3 flex items-center gap-2">
-                            <i class="fas fa-plane-departure"></i> Cuti (<span id="countCuti">0</span>)
-                        </h4>
-                        <div class="bg-orange-50 rounded-xl p-4 border border-orange-100">
-                            <ul id="listCuti" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
-                        </div>
-                    </div>
-
-                    <!-- Alpha -->
-                    <div id="detailAlphaContainer" class="hidden">
-                        <h4 class="text-sm font-bold text-rose-600 mb-3 flex items-center gap-2">
-                            <i class="fas fa-user-times"></i> Alpha (<span id="countAlpha">0</span>)
-                        </h4>
-                        <div class="bg-rose-50 rounded-xl p-4 border border-rose-100">
-                            <ul id="listAlpha" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-gray-700"></ul>
-                        </div>
-                    </div>
-
-                    <div id="detailEmptyState" class="hidden text-center py-8 text-gray-400 italic">
-                        Tidak ada catatan Terlambat, Izin, Sakit, Cuti, atau Alpha pada periode ini.
-                    </div>
+                <div id="calendarContainer" class="hidden">
+                    <!-- Calendar will be rendered here by JS -->
                 </div>
             </div>
             <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right">
@@ -2121,14 +2074,14 @@ foreach ($attendance_unit_rows as $unit_row) {
         const modal = document.getElementById('modalDetailRekap');
         const subtitle = document.getElementById('detailRekapSubtitle');
         const loading = document.getElementById('detailRekapLoading');
-        const content = document.getElementById('detailRekapContent');
+        const calendarContainer = document.getElementById('calendarContainer');
         
         subtitle.innerHTML = `<strong>${employeeName}</strong> &middot; Periode: ${formatDateIndo(startDate)} - ${formatDateIndo(endDate)}`;
         
         // Show modal and loading state
         modal.classList.remove('hidden');
         loading.classList.remove('hidden');
-        content.classList.add('hidden');
+        calendarContainer.classList.add('hidden');
         document.getElementById('detailRekapActionContainer').classList.add('hidden');
         
         // Set Print Link
@@ -2140,49 +2093,123 @@ foreach ($attendance_unit_rows as $unit_row) {
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    const d = data.details;
-                    const c = data.cuti_dates;
-                    let hasData = false;
+                    const d = data.details || {};
+                    const c = data.cuti_dates || [];
+                    const i = data.izin_tidak_masuk || [];
 
-                    // Render helper
-                    const renderList = (idList, idCount, idContainer, items, formatter) => {
-                        const elList = document.getElementById(idList);
-                        const elCount = document.getElementById(idCount);
-                        const elContainer = document.getElementById(idContainer);
-                        
-                        elList.innerHTML = '';
-                        if (items && items.length > 0) {
-                            hasData = true;
-                            elCount.textContent = items.length;
-                            items.forEach(item => {
-                                const li = document.createElement('li');
-                                li.className = 'flex items-center gap-2';
-                                li.innerHTML = `<i class="fas fa-circle text-[8px] opacity-50"></i> ` + formatter(item);
-                                elList.appendChild(li);
-                            });
-                            elContainer.classList.remove('hidden');
-                        } else {
-                            elContainer.classList.add('hidden');
-                        }
-                    };
-
-                    renderList('listTerlambat', 'countTerlambat', 'detailTerlambatContainer', d['Terlambat'], item => `<b>${formatDateIndo(item.attendance_date)}</b> <span class="text-gray-400 text-xs">(${item.check_in_time ? item.check_in_time.substring(0,5) : '-'})</span>`);
-                    renderList('listIzin', 'countIzin', 'detailIzinContainer', d['Izin'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
-                    renderList('listSakit', 'countSakit', 'detailSakitContainer', d['Sakit'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
-                    renderList('listAlpha', 'countAlpha', 'detailAlphaContainer', d['Alpha'], item => `<b>${formatDateIndo(item.attendance_date)}</b>`);
-                    renderList('listCuti', 'countCuti', 'detailCutiContainer', c, item => `<b>${formatDateIndo(item)}</b>`);
-
-                    const emptyState = document.getElementById('detailEmptyState');
-                    if (!hasData) {
-                        emptyState.classList.remove('hidden');
-                        document.getElementById('detailRekapActionContainer').classList.add('hidden');
-                    } else {
-                        emptyState.classList.add('hidden');
-                        document.getElementById('detailRekapActionContainer').classList.remove('hidden');
+                    // Render Calendar
+                    const start = new Date(startDate + 'T00:00:00');
+                    const end = new Date(endDate + 'T00:00:00');
+                    
+                    let months = [];
+                    let currentMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+                    const endMonthObj = new Date(end.getFullYear(), end.getMonth(), 1);
+                    
+                    while(currentMonth <= endMonthObj) {
+                        months.push(new Date(currentMonth));
+                        currentMonth.setMonth(currentMonth.getMonth() + 1);
                     }
+                    
+                    let html = '';
+                    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+                    
+                    months.forEach(month => {
+                        html += `<div class="bg-white rounded-xl border border-gray-200 overflow-hidden mb-4 shadow-sm">
+                                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-200 font-bold text-gray-700 text-center">
+                                        ${monthNames[month.getMonth()]} ${month.getFullYear()}
+                                    </div>
+                                    <div class="grid grid-cols-7 text-center border-b border-gray-200 text-xs font-semibold text-gray-500 bg-gray-50">`;
+                        
+                        dayNames.forEach(day => {
+                            html += `<div class="py-2 border-r border-gray-200 last:border-r-0">${day}</div>`;
+                        });
+                        
+                        html += `</div><div class="grid grid-cols-7 text-center text-sm">`;
+                        
+                        const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+                        const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+                        
+                        for (let j = 0; j < firstDay; j++) {
+                            html += `<div class="py-3 border-r border-b border-gray-100 bg-gray-50/50"></div>`;
+                        }
+                        
+                        for (let j = 1; j <= daysInMonth; j++) {
+                            const dateStr = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
+                            const cellDate = new Date(dateStr + 'T00:00:00');
+                            
+                            let bgClass = 'hover:bg-gray-50';
+                            let title = '';
+                            
+                            if (i.includes(dateStr)) {
+                                bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600';
+                                title = 'Tidak Hadir (Izin)';
+                            } else if (c.includes(dateStr)) {
+                                bgClass = 'bg-gray-400 text-white font-bold hover:bg-gray-500';
+                                title = 'Cuti';
+                            } else if (d[dateStr]) {
+                                const status = d[dateStr].status;
+                                if (status === 'Terlambat') {
+                                    bgClass = 'bg-amber-400 text-amber-900 font-bold hover:bg-amber-500';
+                                    title = 'Terlambat (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
+                                } else if (status === 'Hadir') {
+                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600';
+                                    title = 'Hadir (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
+                                } else if (status === 'Alpha') {
+                                    bgClass = 'bg-rose-500 text-white font-bold hover:bg-rose-600';
+                                    title = 'Alpha';
+                                } else if (status === 'Izin') {
+                                    bgClass = 'bg-indigo-500 text-white font-bold hover:bg-indigo-600';
+                                    title = 'Izin (Lainnya)';
+                                } else if (status === 'Sakit') {
+                                    bgClass = 'bg-purple-500 text-white font-bold hover:bg-purple-600';
+                                    title = 'Sakit';
+                                } else {
+                                    bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600';
+                                    title = status;
+                                }
+                            } else {
+                                if (cellDate < start || cellDate > end) {
+                                    bgClass = 'bg-gray-50/50 text-gray-300';
+                                } else {
+                                    if (cellDate.getDay() === 0 || cellDate.getDay() === 6) {
+                                        bgClass += ' text-rose-500';
+                                    }
+                                }
+                            }
+                            
+                            html += `<div class="py-3 border-r border-b border-gray-100 transition-colors cursor-default ${bgClass}" title="${title}">
+                                        ${j}
+                                     </div>`;
+                        }
+                        
+                        const totalCells = firstDay + daysInMonth;
+                        const remainingCells = (7 - (totalCells % 7)) % 7;
+                        if (remainingCells !== 7 && remainingCells !== 0) {
+                            for (let j = 0; j < remainingCells; j++) {
+                                html += `<div class="py-3 border-r border-b border-gray-100 bg-gray-50/50 last:border-r-0"></div>`;
+                            }
+                        }
+                        
+                        html += `</div></div>`;
+                    });
+                    
+                    html += `
+                        <div class="flex flex-wrap gap-4 justify-center text-xs mt-6 mb-2">
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 shadow-sm"></span> Hadir</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 shadow-sm"></span> Terlambat</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 shadow-sm"></span> Tidak Hadir / Alpha</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-gray-400 shadow-sm"></span> Cuti</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-500 shadow-sm"></span> Izin (Lainnya)</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-purple-500 shadow-sm"></span> Sakit</div>
+                        </div>
+                    `;
 
+                    calendarContainer.innerHTML = html;
+                    
+                    document.getElementById('detailRekapActionContainer').classList.remove('hidden');
                     loading.classList.add('hidden');
-                    content.classList.remove('hidden');
+                    calendarContainer.classList.remove('hidden');
                 } else {
                     showToast('Gagal memuat detail rekap', 'error');
                     closeModal('modalDetailRekap');

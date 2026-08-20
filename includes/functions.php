@@ -37,6 +37,17 @@ require_once __DIR__ . '/teacher_helpers.php';
  */
 function redirect($url, $type = null, $message = null)
 {
+    // Handle AJAX requests
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+        header('Content-Type: application/json');
+        echo json_encode([
+            'success' => ($type === 'success'),
+            'message' => $message,
+            'redirect' => $url
+        ]);
+        exit;
+    }
+
     if ($type && $message) {
         $_SESSION['flash'] = [
             'type' => $type, // success, error, warning, info
@@ -160,7 +171,28 @@ function format_date_indo($date)
 function csrf_token()
 {
     if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        if (!empty($_COOKIE['sims_csrf_token'])) {
+            $_SESSION['csrf_token'] = $_COOKIE['sims_csrf_token'];
+        } else {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            
+            $cookie_path = defined('APP_BASE_PATH') && APP_BASE_PATH !== '' ? APP_BASE_PATH : '/';
+            $is_https = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+            $expires = time() + (60 * 60 * 24 * 365 * 10);
+            
+            if (PHP_VERSION_ID >= 70300) {
+                setcookie('sims_csrf_token', $_SESSION['csrf_token'], [
+                    'expires' => $expires,
+                    'path' => $cookie_path,
+                    'domain' => '',
+                    'secure' => $is_https,
+                    'httponly' => true,
+                    'samesite' => 'Lax'
+                ]);
+            } else {
+                setcookie('sims_csrf_token', $_SESSION['csrf_token'], $expires, $cookie_path, '', $is_https, true);
+            }
+        }
     }
     return $_SESSION['csrf_token'];
 }
@@ -179,7 +211,8 @@ function csrf_field()
 function verify_csrf($token = null)
 {
     $token = $token ?? ($_POST['csrf_token'] ?? '');
-    if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    $valid_token = csrf_token(); // This ensures token is restored from cookie if session is wiped
+    if (empty($valid_token) || !hash_equals($valid_token, (string) $token)) {
         redirect(APP_URL, 'error', 'Sesi tidak valid. Silakan coba lagi.');
         return false;
     }
@@ -192,4 +225,21 @@ function verify_csrf($token = null)
 function csrf_regenerate()
 {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    
+    $cookie_path = defined('APP_BASE_PATH') && APP_BASE_PATH !== '' ? APP_BASE_PATH : '/';
+    $is_https = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+    $expires = time() + (60 * 60 * 24 * 365 * 10);
+    
+    if (PHP_VERSION_ID >= 70300) {
+        setcookie('sims_csrf_token', $_SESSION['csrf_token'], [
+            'expires' => $expires,
+            'path' => $cookie_path,
+            'domain' => '',
+            'secure' => $is_https,
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]);
+    } else {
+        setcookie('sims_csrf_token', $_SESSION['csrf_token'], $expires, $cookie_path, '', $is_https, true);
+    }
 }

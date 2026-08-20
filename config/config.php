@@ -246,7 +246,11 @@ if (session_status() === PHP_SESSION_NONE) {
     if (!is_dir($session_dir)) {
         @mkdir($session_dir, 0777, true);
     }
-    ini_set('session.save_path', $session_dir);
+    
+    // Only use custom path if we can actually write to it, otherwise fallback to system default
+    if (is_writable($session_dir)) {
+        ini_set('session.save_path', $session_dir);
+    }
 
     ini_set('session.gc_maxlifetime', (string) $session_lifetime);
     ini_set('session.cookie_lifetime', (string) $session_lifetime);

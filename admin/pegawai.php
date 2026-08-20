@@ -297,7 +297,7 @@ if (isset($_GET['export_excel'])) {
     $headers = [
         'ID', 'Employee ID', 'NIY', 'NIK', 'Nama Lengkap', 'Nama dengan Gelar', 
         'Jenis Kelamin', 'Tempat Lahir', 'Tanggal Lahir', 'Nama Ibu Kandung', 
-        'Pendidikan Terakhir', 'Disabilitas', 'Status Pernikahan', 'No. KK', 
+        'Email', 'No. HP', 'Pendidikan Terakhir', 'Disabilitas', 'Status Pernikahan', 'No. KK', 
         'Kabupaten KTP', 'Kecamatan KTP', 'Desa/Kelurahan KTP', 'Alamat KTP', 
         'Kabupaten Domisili', 'Kecamatan Domisili', 'Desa/Kelurahan Domisili', 'Alamat Domisili', 
         'Tanggal Bergabung', 'Status Kepegawaian', 'Unit Kerja', 'Jenis Kepegawaian', 
@@ -342,6 +342,8 @@ if (isset($_GET['export_excel'])) {
         echo '<td>' . htmlspecialchars($row['birth_place'] ?? '') . '</td>';
         echo '<td>' . htmlspecialchars($row['birth_date'] ?? '') . '</td>';
         echo '<td>' . htmlspecialchars($row['mother_name'] ?? '') . '</td>';
+        echo '<td>' . htmlspecialchars($row['email'] ?? '') . '</td>';
+        echo '<td>="' . htmlspecialchars($row['phone'] ?? '') . '"</td>';
         echo '<td>' . htmlspecialchars($row['pendidikan_terakhir'] ?? '') . '</td>';
         echo '<td>' . htmlspecialchars($row['disabilitas'] ?? '') . '</td>';
         echo '<td>' . htmlspecialchars($row['marital_status'] ?? '') . '</td>';
