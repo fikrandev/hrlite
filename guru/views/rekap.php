@@ -115,6 +115,74 @@ if ($employee) {
     $sched_start = (string) ($stmt->fetchColumn() ?: '07:30:00');
     $threshold_hour = (int) date('H', strtotime($sched_start)) + ((int) date('i', strtotime($sched_start)) / 60);
 
+    // Detail logs for calendar
+    $attendance_by_date = [];
+    $stmt_cal = $pdo->prepare("
+        SELECT attendance_date, status, check_in_time, check_out_time
+        FROM attendance_records
+        WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+    ");
+    $stmt_cal->execute([$employee['id'], $start_date, $end_date]);
+    foreach ($stmt_cal->fetchAll(PDO::FETCH_ASSOC) as $att_row) {
+        $attendance_by_date[$att_row['attendance_date']] = $att_row;
+    }
+
+    // Leave / Cuti
+    $cuti_dates = [];
+    try {
+        $leave_stmt = $pdo->prepare("
+            SELECT selected_dates 
+            FROM leave_requests 
+            WHERE employee_id = ? AND status = 'Disetujui'
+              AND start_date <= ? AND end_date >= ?
+        ");
+        $leave_stmt->execute([$employee['id'], $end_date, $start_date]);
+        $leave_requests = $leave_stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $start_ts = strtotime($start_date);
+        $end_ts = strtotime($end_date);
+        foreach ($leave_requests as $lr) {
+            $dates = explode(',', (string) ($lr['selected_dates'] ?? ''));
+            foreach ($dates as $d) {
+                $d = trim($d);
+                if (empty($d)) continue;
+                $d_ts = strtotime($d);
+                if ($d_ts >= $start_ts && $d_ts <= $end_ts) {
+                    $cuti_dates[$d] = true;
+                }
+            }
+        }
+    } catch (Exception $e) {}
+
+    // Izin
+    $izin_by_date = [];
+    try {
+        ensure_teacher_izin_schema();
+        $izin_stmt = $pdo->prepare("
+            SELECT izin_date, izin_type, reason
+            FROM teacher_izin_requests
+            WHERE employee_id = ? AND status = 'Approved'
+              AND izin_date BETWEEN ? AND ?
+        ");
+        $izin_stmt->execute([$employee['id'], $start_date, $end_date]);
+        foreach ($izin_stmt->fetchAll(PDO::FETCH_ASSOC) as $iz) {
+            $izin_by_date[$iz['izin_date']] = $iz;
+        }
+    } catch (Exception $e) {}
+
+    // Calendar months
+    $cal_start_obj = new DateTime($start_date);
+    $cal_end_obj = new DateTime($end_date);
+    $cal_start_obj->modify('first day of this month');
+    $cal_end_obj->modify('first day of this month');
+
+    $cal_months = [];
+    $curr_month_iter = clone $cal_start_obj;
+    while ($curr_month_iter <= $cal_end_obj) {
+        $cal_months[] = clone $curr_month_iter;
+        $curr_month_iter->modify('+1 month');
+    }
+
     // ==========================================
     // 2) Rekap Jurnal (ambil dari fitur jurnal)
     // ==========================================
@@ -394,7 +462,7 @@ $ibadah_not_done_pct = [
             </div>
         </div>
 
-        <div class="card-m3 !p-0 overflow-hidden border-slate-50">
+        <div class="card-m3 !p-0 overflow-hidden !mb-6 border-slate-50">
             <div class="p-5 flex items-center justify-between border-b border-slate-50 bg-slate-50/30">
                 <div class="flex items-center gap-3">
                     <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shadow-lg shadow-blue-100">
@@ -410,6 +478,228 @@ $ibadah_not_done_pct = [
                 <p class="text-[0.5rem] font-bold text-slate-400 mt-4 leading-relaxed text-center px-4">
                     Garis merah putus-putus menunjukkan batas awal jam kerja.
                 </p>
+            </div>
+        </div>
+
+        <!-- Kalender Detail Presensi & Keterlambatan -->
+        <div class="card-m3 !p-0 overflow-hidden !mb-6 border-slate-50 shadow-sm">
+            <div class="p-5 flex items-center justify-between border-b border-slate-50 bg-slate-50/30">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shadow-lg shadow-blue-100">
+                        <i class="fas fa-calendar-days"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-[0.65rem] font-black text-slate-800 uppercase tracking-widest leading-none">Kalender Presensi</h3>
+                        <p class="text-[0.52rem] font-bold text-slate-400 uppercase mt-1">Detail status harian & keterlambatan</p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 text-[0.52rem] font-black uppercase">
+                    <?= count($cal_months) ?> Bulan
+                </span>
+            </div>
+
+            <!-- Month Filter Pills (if > 1 month) -->
+            <?php if (count($cal_months) > 1): ?>
+                <div class="px-5 pt-4 pb-1 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <button type="button" onclick="filterCalMonth('all')" data-month-btn="all"
+                            class="cal-month-btn px-3 py-1.5 rounded-xl text-[0.58rem] font-black uppercase tracking-wider transition-all whitespace-nowrap bg-blue-600 text-white shadow-sm">
+                        Semua
+                    </button>
+                    <?php 
+                    $indo_months = ['01'=>'Jan','02'=>'Feb','03'=>'Mar','04'=>'Apr','05'=>'Mei','06'=>'Jun','07'=>'Jul','08'=>'Ags','09'=>'Sep','10'=>'Okt','11'=>'Nov','12'=>'Des'];
+                    foreach ($cal_months as $mObj): 
+                        $mKey = $mObj->format('Y-m');
+                        $mLabel = ($indo_months[$mObj->format('m')] ?? $mObj->format('M')) . ' ' . $mObj->format('y');
+                    ?>
+                        <button type="button" onclick="filterCalMonth('<?= $mKey ?>')" data-month-btn="<?= $mKey ?>"
+                                class="cal-month-btn px-3 py-1.5 rounded-xl text-[0.58rem] font-black uppercase tracking-wider transition-all whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">
+                            <?= $mLabel ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="p-5 space-y-6">
+                <?php 
+                $month_names_id = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+                $today_str = date('Y-m-d');
+                $first_selected_detail = null;
+
+                foreach ($cal_months as $mObj): 
+                    $mYear = (int)$mObj->format('Y');
+                    $mNum = (int)$mObj->format('n');
+                    $mKey = $mObj->format('Y-m');
+                    $mTitle = ($month_names_id[$mNum] ?? $mObj->format('F')) . ' ' . $mYear;
+                    
+                    $first_day_weekday = (int)(new DateTime("$mYear-$mNum-01"))->format('w');
+                    $days_in_m = (int)(new DateTime("$mYear-$mNum-01"))->format('t');
+                ?>
+                    <div class="cal-month-card bg-slate-50/70 border border-slate-100/90 rounded-2xl p-4 transition-all" data-month-card="<?= $mKey ?>">
+                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200/50">
+                            <span class="text-xs font-black text-slate-800 uppercase tracking-wider"><?= $mTitle ?></span>
+                            <span class="text-[0.52rem] font-bold text-slate-400 uppercase"><?= $days_in_m ?> Hari</span>
+                        </div>
+
+                        <!-- Days of Week Header -->
+                        <div class="grid grid-cols-7 text-center text-[0.55rem] font-black text-slate-400 uppercase mb-2">
+                            <div class="text-rose-500">Min</div>
+                            <div>Sen</div>
+                            <div>Sel</div>
+                            <div>Rab</div>
+                            <div>Kam</div>
+                            <div>Jum</div>
+                            <div>Sab</div>
+                        </div>
+
+                        <!-- Days Grid -->
+                        <div class="grid grid-cols-7 gap-1.5 text-center text-xs">
+                            <?php for ($k = 0; $k < $first_day_weekday; $k++): ?>
+                                <div></div>
+                            <?php endfor; ?>
+
+                            <?php 
+                            for ($d = 1; $d <= $days_in_m; $d++): 
+                                $date_str = sprintf('%04d-%02d-%02d', $mYear, $mNum, $d);
+                                $day_ts = strtotime($date_str);
+                                $dow = (int)date('w', $day_ts);
+                                
+                                $status_type = '';
+                                $status_title = '';
+                                $status_tag = '';
+                                $time_info = '';
+                                $bg_class = '';
+                                
+                                if (isset($cuti_dates[$date_str])) {
+                                    $status_type = 'cuti';
+                                    $status_title = 'Cuti Disetujui';
+                                    $status_tag = 'Cuti';
+                                    $bg_class = 'bg-gray-400 text-white font-black shadow-sm';
+                                } elseif (isset($izin_by_date[$date_str])) {
+                                    $status_type = 'izin';
+                                    $izType = ucwords(str_replace('_', ' ', $izin_by_date[$date_str]['izin_type'] ?? 'Izin'));
+                                    $status_title = 'Izin (' . $izType . ')';
+                                    $status_tag = 'Izin';
+                                    $bg_class = 'bg-indigo-500 text-white font-black shadow-sm';
+                                } elseif (isset($attendance_by_date[$date_str])) {
+                                    $att = $attendance_by_date[$date_str];
+                                    $st = $att['status'] ?? 'Hadir';
+                                    $in_time = !empty($att['check_in_time']) ? date('H:i', strtotime($att['check_in_time'])) : '';
+                                    $out_time = !empty($att['check_out_time']) ? date('H:i', strtotime($att['check_out_time'])) : '';
+                                    if ($in_time) $time_info = "Masuk: $in_time WIB" . ($out_time ? " &middot; Pulang: $out_time WIB" : "");
+                                    
+                                    if ($st === 'Terlambat') {
+                                        $status_type = 'terlambat';
+                                        $status_title = 'Terlambat' . ($in_time ? " ($in_time)" : '');
+                                        $status_tag = 'Terlambat';
+                                        $bg_class = 'bg-amber-400 text-amber-950 font-black shadow-sm';
+                                    } elseif ($st === 'Hadir') {
+                                        $status_type = 'hadir';
+                                        $status_title = 'Hadir Tepat Waktu' . ($in_time ? " ($in_time)" : '');
+                                        $status_tag = 'Hadir';
+                                        $bg_class = 'bg-emerald-500 text-white font-black shadow-sm';
+                                    } elseif ($st === 'Alpha') {
+                                        $status_type = 'alpha';
+                                        $status_title = 'Alpha / Tidak Hadir';
+                                        $status_tag = 'Alpha';
+                                        $bg_class = 'bg-rose-500 text-white font-black shadow-sm';
+                                    } elseif ($st === 'Izin') {
+                                        $status_type = 'izin';
+                                        $status_title = 'Izin';
+                                        $status_tag = 'Izin';
+                                        $bg_class = 'bg-indigo-500 text-white font-black shadow-sm';
+                                    } elseif ($st === 'Sakit') {
+                                        $status_type = 'sakit';
+                                        $status_title = 'Sakit';
+                                        $status_tag = 'Sakit';
+                                        $bg_class = 'bg-purple-500 text-white font-black shadow-sm';
+                                    } else {
+                                        $status_type = 'hadir';
+                                        $status_title = $st;
+                                        $status_tag = $st;
+                                        $bg_class = 'bg-emerald-500 text-white font-black shadow-sm';
+                                    }
+                                } else {
+                                    if ($date_str > $today_str) {
+                                        $status_type = 'future';
+                                        $status_title = 'Mendatang';
+                                        $status_tag = '-';
+                                        $bg_class = 'bg-white text-slate-300 border border-slate-100';
+                                    } elseif ($dow === 0) {
+                                        $status_type = 'libur';
+                                        $status_title = 'Libur (Hari Minggu)';
+                                        $status_tag = 'Libur';
+                                        $bg_class = 'bg-rose-50/80 text-rose-500 font-bold border border-rose-100/50';
+                                    } elseif ($dow === 6) {
+                                        $status_type = 'sabtu';
+                                        $status_title = 'Sabtu';
+                                        $status_tag = 'Sabtu';
+                                        $bg_class = 'bg-white text-slate-600 font-bold border border-slate-100';
+                                    } else {
+                                        // Past weekday without check-in, without izin, without cuti -> TANDAI MERAH
+                                        $status_type = 'alpha';
+                                        $status_title = 'Tidak Hadir / Tanpa Keterangan';
+                                        $status_tag = 'Alpha';
+                                        $bg_class = 'bg-rose-500 text-white font-black shadow-sm';
+                                    }
+                                }
+
+                                if (!$first_selected_detail && ($date_str === $today_str || (isset($attendance_by_date[$date_str])))) {
+                                    $first_selected_detail = [
+                                        'day_num' => $d,
+                                        'date_str' => format_date_indo($date_str),
+                                        'status_title' => $status_title,
+                                        'status_tag' => $status_tag,
+                                        'time_info' => $time_info,
+                                        'status_type' => $status_type
+                                    ];
+                                }
+                            ?>
+                                <button type="button" 
+                                        onclick="showCalDayDetail('<?= $d ?>', '<?= htmlspecialchars(format_date_indo($date_str), ENT_QUOTES) ?>', '<?= htmlspecialchars($status_title, ENT_QUOTES) ?>', '<?= htmlspecialchars($status_tag, ENT_QUOTES) ?>', '<?= htmlspecialchars($time_info, ENT_QUOTES) ?>', '<?= $status_type ?>')"
+                                        class="aspect-square flex items-center justify-center rounded-xl text-[0.72rem] transition-all active:scale-90 select-none <?= $bg_class ?> <?= $date_str === $today_str ? 'ring-2 ring-blue-500 ring-offset-1 font-black' : '' ?>"
+                                        title="<?= htmlspecialchars(format_date_indo($date_str) . ': ' . $status_title) ?>">
+                                    <?= $d ?>
+                                </button>
+                            <?php endfor; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+
+                <!-- Interactive Date Detail Panel -->
+                <div id="calDateDetailPanel" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 animate-fade-in">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="calDetailBadge" class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shrink-0 shadow-sm">
+                            <?= $first_selected_detail['day_num'] ?? date('j') ?>
+                        </div>
+                        <div class="min-w-0">
+                            <p id="calDetailDate" class="text-xs font-black text-slate-800 truncate">
+                                <?= $first_selected_detail['date_str'] ?? format_date_indo(date('Y-m-d')) ?>
+                            </p>
+                            <p id="calDetailStatus" class="text-[0.6rem] font-bold text-slate-500 truncate">
+                                <?= $first_selected_detail['status_title'] ?? 'Pilih tanggal pada kalender untuk melihat detail' ?>
+                            </p>
+                            <p id="calDetailTime" class="text-[0.55rem] font-semibold text-blue-600 truncate <?= empty($first_selected_detail['time_info']) ? 'hidden' : '' ?>">
+                                <?= $first_selected_detail['time_info'] ?? '' ?>
+                            </p>
+                        </div>
+                    </div>
+                    <span id="calDetailTag" class="shrink-0 px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-[0.55rem] font-black uppercase tracking-wider">
+                        <?= $first_selected_detail['status_tag'] ?? 'Info' ?>
+                    </span>
+                </div>
+
+                <!-- Legend -->
+                <div class="pt-3 border-t border-slate-100">
+                    <p class="text-[0.52rem] font-black text-slate-400 uppercase tracking-widest mb-2.5 text-center">Keterangan Warna Kalender</p>
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-[0.55rem] font-bold text-slate-600">
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-emerald-500 shadow-sm shrink-0"></span><span>Hadir</span></div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-amber-400 shadow-sm shrink-0"></span><span>Terlambat</span></div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-rose-500 shadow-sm shrink-0"></span><span>Alpha/Tidak Absen</span></div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-indigo-500 shadow-sm shrink-0"></span><span>Izin</span></div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-purple-500 shadow-sm shrink-0"></span><span>Sakit</span></div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-md bg-gray-400 shadow-sm shrink-0"></span><span>Cuti</span></div>
+                    </div>
+                </div>
             </div>
         </div>
     <?php endif; ?>
@@ -1043,6 +1333,63 @@ $ibadah_not_done_pct = [
         initRekapCharts();
     }
 })();
+
+window.filterCalMonth = function(monthKey) {
+    document.querySelectorAll('.cal-month-btn').forEach(btn => {
+        if (btn.getAttribute('data-month-btn') === monthKey) {
+            btn.className = 'cal-month-btn px-3 py-1.5 rounded-xl text-[0.58rem] font-black uppercase tracking-wider transition-all whitespace-nowrap bg-blue-600 text-white shadow-sm';
+        } else {
+            btn.className = 'cal-month-btn px-3 py-1.5 rounded-xl text-[0.58rem] font-black uppercase tracking-wider transition-all whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+    });
+
+    document.querySelectorAll('.cal-month-card').forEach(card => {
+        if (monthKey === 'all' || card.getAttribute('data-month-card') === monthKey) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+};
+
+window.showCalDayDetail = function(dayNum, dateStr, statusTitle, statusTag, timeInfo, statusType) {
+    const badge = document.getElementById('calDetailBadge');
+    const dateEl = document.getElementById('calDetailDate');
+    const statusEl = document.getElementById('calDetailStatus');
+    const timeEl = document.getElementById('calDetailTime');
+    const tagEl = document.getElementById('calDetailTag');
+
+    if (!badge) return;
+
+    badge.innerText = dayNum;
+    dateEl.innerText = dateStr;
+    statusEl.innerText = statusTitle;
+
+    if (timeInfo) {
+        timeEl.innerHTML = timeInfo;
+        timeEl.classList.remove('hidden');
+    } else {
+        timeEl.classList.add('hidden');
+    }
+
+    tagEl.innerText = statusTag;
+
+    const colors = {
+        hadir: { badge: 'bg-emerald-500 text-white', tag: 'bg-emerald-100 text-emerald-700' },
+        terlambat: { badge: 'bg-amber-400 text-amber-950', tag: 'bg-amber-100 text-amber-800' },
+        alpha: { badge: 'bg-rose-500 text-white', tag: 'bg-rose-100 text-rose-700' },
+        izin: { badge: 'bg-indigo-500 text-white', tag: 'bg-indigo-100 text-indigo-700' },
+        sakit: { badge: 'bg-purple-500 text-white', tag: 'bg-purple-100 text-purple-700' },
+        cuti: { badge: 'bg-gray-400 text-white', tag: 'bg-gray-100 text-gray-700' },
+        libur: { badge: 'bg-rose-500 text-white', tag: 'bg-rose-100 text-rose-700' },
+        sabtu: { badge: 'bg-slate-600 text-white', tag: 'bg-slate-100 text-slate-700' },
+        future: { badge: 'bg-slate-300 text-white', tag: 'bg-slate-100 text-slate-500' }
+    };
+
+    const c = colors[statusType] || { badge: 'bg-blue-600 text-white', tag: 'bg-blue-100 text-blue-700' };
+    badge.className = `w-10 h-10 rounded-xl ${c.badge} flex items-center justify-center font-black text-sm shrink-0 shadow-sm transition-all`;
+    tagEl.className = `shrink-0 px-2.5 py-1 rounded-full ${c.tag} text-[0.55rem] font-black uppercase tracking-wider transition-all`;
+};
 </script>
 
 <style>
