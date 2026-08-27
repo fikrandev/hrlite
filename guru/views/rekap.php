@@ -251,6 +251,9 @@ if ($employee) {
 }
 
 $total_presence = array_sum($attendance_stats);
+$total_hadir = ($attendance_stats['Hadir'] ?? 0) + ($attendance_stats['Terlambat'] ?? 0);
+$attendance_rate = $total_presence > 0 ? round(($total_hadir / $total_presence) * 100, 1) : 0;
+
 $journal_donut_total = $journal_pic_donut + $journal_mengganti_donut + $journal_mendampingi_donut + $journal_tidak_isi;
 $journal_pct_pic = $journal_donut_total > 0 ? round(($journal_pic_donut / $journal_donut_total) * 100, 1) : 0;
 $journal_pct_mengganti = $journal_donut_total > 0 ? round(($journal_mengganti_donut / $journal_donut_total) * 100, 1) : 0;
@@ -375,8 +378,12 @@ $ibadah_not_done_pct = [
                 </div>
             </div>
             <div class="p-6">
-                <div class="relative h-64">
+                <div class="relative h-64 flex items-center justify-center">
                     <canvas id="donutChart"></canvas>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span class="text-3xl font-black text-slate-800 tracking-tight leading-none"><?= $attendance_rate ?>%</span>
+                        <span class="text-[0.6rem] font-black text-slate-400 uppercase tracking-widest mt-1.5">Kehadiran</span>
+                    </div>
                 </div>
                 <div class="mt-4 grid grid-cols-2 gap-4">
                     <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div><span class="text-[0.55rem] font-bold text-slate-500 uppercase">Tepat Waktu</span></div>
@@ -494,8 +501,12 @@ $ibadah_not_done_pct = [
                 </div>
             </div>
             <div class="p-6">
-                <div class="relative h-64">
+                <div class="relative h-64 flex items-center justify-center">
                     <canvas id="journalDonutChart"></canvas>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span class="text-3xl font-black text-slate-800 tracking-tight leading-none"><?= $journal_pct_pic ?>%</span>
+                        <span class="text-[0.6rem] font-black text-slate-400 uppercase tracking-widest mt-1.5">PIC / Terisi</span>
+                    </div>
                 </div>
                 <div class="mt-4 grid grid-cols-1 gap-2 text-[0.55rem] font-bold uppercase tracking-wider">
                     <div class="flex items-center justify-between">
@@ -653,8 +664,12 @@ $ibadah_not_done_pct = [
                     <span class="text-[0.52rem] font-black text-slate-400 uppercase"><?= (int) $period_days_total ?> hari</span>
                 </div>
                 <div class="p-5">
-                    <div class="relative h-56">
+                    <div class="relative h-56 flex items-center justify-center">
                         <canvas id="ibadahTilawahDonut"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-2xl font-black text-indigo-600 tracking-tight leading-none"><?= $ibadah_done_pct['tilawah'] ?>%</span>
+                            <span class="text-[0.55rem] font-black text-slate-400 uppercase tracking-widest mt-1">Tilawah</span>
+                        </div>
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-2 text-[0.55rem] font-bold uppercase tracking-wider">
                         <div class="flex items-center justify-between">
@@ -686,8 +701,12 @@ $ibadah_not_done_pct = [
                     <span class="text-[0.52rem] font-black text-slate-400 uppercase"><?= (int) $period_days_total ?> hari</span>
                 </div>
                 <div class="p-5">
-                    <div class="relative h-56">
+                    <div class="relative h-56 flex items-center justify-center">
                         <canvas id="ibadahSholatDonut"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-2xl font-black text-blue-600 tracking-tight leading-none"><?= $ibadah_done_pct['sholat'] ?>%</span>
+                            <span class="text-[0.55rem] font-black text-slate-400 uppercase tracking-widest mt-1">Sholat</span>
+                        </div>
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-2 text-[0.55rem] font-bold uppercase tracking-wider">
                         <div class="flex items-center justify-between">
@@ -719,8 +738,12 @@ $ibadah_not_done_pct = [
                     <span class="text-[0.52rem] font-black text-slate-400 uppercase"><?= (int) $period_days_total ?> hari</span>
                 </div>
                 <div class="p-5">
-                    <div class="relative h-56">
+                    <div class="relative h-56 flex items-center justify-center">
                         <canvas id="ibadahQiyamulDonut"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-2xl font-black text-violet-600 tracking-tight leading-none"><?= $ibadah_done_pct['quyamul_lail'] ?>%</span>
+                            <span class="text-[0.55rem] font-black text-slate-400 uppercase tracking-widest mt-1">Qiyamul</span>
+                        </div>
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-2 text-[0.55rem] font-bold uppercase tracking-wider">
                         <div class="flex items-center justify-between">
@@ -758,236 +781,268 @@ $ibadah_not_done_pct = [
     <?php endif; ?>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    Chart.defaults.font.family = "'Poppins', sans-serif";
-    Chart.defaults.font.weight = '700';
-    Chart.defaults.color = '#94a3b8';
-
-    const absenCanvas = document.getElementById('donutChart');
-    if (absenCanvas) {
-        const donutCtx = absenCanvas.getContext('2d');
-        new Chart(donutCtx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Hadir', 'Terlambat', 'Izin/Sakit', 'Alpha'],
-                datasets: [{
-                    data: [<?= (int) $attendance_stats['Hadir'] ?>, <?= (int) $attendance_stats['Terlambat'] ?>, <?= (int) ($attendance_stats['Izin'] + $attendance_stats['Sakit']) ?>, <?= (int) $attendance_stats['Alpha'] ?>],
-                    backgroundColor: ['#3b82f6', '#f59e0b', '#10b981', '#ef4444'],
-                    borderWidth: 0,
-                    hoverOffset: 15,
-                    borderRadius: 8,
-                    spacing: 5
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1e293b',
-                        callbacks: {
-                            label: function (item) {
-                                const val = item.raw || 0;
-                                const total = item.dataset.data.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
-                                return ` ${item.label}: ${val} Hari (${pct}%)`;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    const journalCanvas = document.getElementById('journalDonutChart');
-    if (journalCanvas) {
-        new Chart(journalCanvas.getContext('2d'), {
-            type: 'doughnut',
-            data: {
-                labels: ['Tidak Isi', 'Mengganti', 'Menamping', 'PIC'],
-                datasets: [{
-                    data: [<?= (int) $journal_tidak_isi ?>, <?= (int) $journal_mengganti_donut ?>, <?= (int) $journal_mendampingi_donut ?>, <?= (int) $journal_pic_donut ?>],
-                    backgroundColor: ['#ef4444', '#f59e0b', '#8b5cf6', '#3b82f6'],
-                    borderWidth: 0,
-                    hoverOffset: 12,
-                    borderRadius: 8,
-                    spacing: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1e293b',
-                        callbacks: {
-                            label: function (item) {
-                                const val = item.raw || 0;
-                                const total = item.dataset.data.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
-                                return ` ${item.label}: ${val} slot (${pct}%)`;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    const createIbadahDonut = (canvasId, doneDays, notDoneDays, doneColor, notDoneColor, doneLabel, notDoneLabel) => {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas) {
+(function() {
+    function initRekapCharts() {
+        if (typeof Chart === 'undefined') {
+            setTimeout(initRekapCharts, 100);
             return;
         }
-        new Chart(canvas.getContext('2d'), {
-            type: 'doughnut',
-            data: {
-                labels: [doneLabel, notDoneLabel],
-                datasets: [{
-                    data: [doneDays, notDoneDays],
-                    backgroundColor: [doneColor, notDoneColor],
-                    borderWidth: 0,
-                    hoverOffset: 12,
-                    borderRadius: 8,
-                    spacing: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1e293b',
-                        callbacks: {
-                            label: function (item) {
-                                const val = item.raw || 0;
-                                const total = item.dataset.data.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
-                                return ` ${item.label}: ${val} hari (${pct}%)`;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-    };
 
-    createIbadahDonut(
-        'ibadahTilawahDonut',
-        <?= (int) $ibadah_done_days['tilawah'] ?>,
-        <?= (int) $ibadah_not_done_days['tilawah'] ?>,
-        '#6366f1',
-        '#e2e8f0',
-        'Tilawah',
-        'Tidak Tilawah'
-    );
-    createIbadahDonut(
-        'ibadahSholatDonut',
-        <?= (int) $ibadah_done_days['sholat'] ?>,
-        <?= (int) $ibadah_not_done_days['sholat'] ?>,
-        '#3b82f6',
-        '#e2e8f0',
-        'Sholat',
-        'Tidak Sholat'
-    );
-    createIbadahDonut(
-        'ibadahQiyamulDonut',
-        <?= (int) $ibadah_done_days['quyamul_lail'] ?>,
-        <?= (int) $ibadah_not_done_days['quyamul_lail'] ?>,
-        '#8b5cf6',
-        '#e2e8f0',
-        'Qiyamul',
-        'Tidak Qiyamul'
-    );
+        Chart.defaults.font.family = "'Poppins', sans-serif";
+        Chart.defaults.font.weight = '700';
+        Chart.defaults.color = '#94a3b8';
 
-    const trendCanvas = document.getElementById('trendChart');
-    if (trendCanvas) {
-        const trendCtx = trendCanvas.getContext('2d');
-        const gradient = trendCtx.createLinearGradient(0, 0, 0, 300);
-        gradient.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
-        gradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+        const absenCanvas = document.getElementById('donutChart');
+        if (absenCanvas) {
+            const oldChart = Chart.getChart(absenCanvas);
+            if (oldChart) oldChart.destroy();
 
-        new Chart(trendCtx, {
-            type: 'line',
-            data: {
-                labels: <?= json_encode($trend_labels) ?>,
-                datasets: [
-                    {
-                        label: 'Jam Datang',
-                        data: <?= json_encode($trend_data) ?>,
-                        borderColor: '#3b82f6',
-                        borderWidth: 3,
-                        pointBackgroundColor: '#fff',
-                        pointBorderColor: '#3b82f6',
-                        pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
-                        tension: 0.4,
-                        fill: true,
-                        backgroundColor: gradient
-                    },
-                    {
-                        label: 'Batas Jam Kerja',
-                        data: <?= json_encode(array_fill(0, count($trend_labels), $threshold_hour)) ?>,
-                        borderColor: '#ef4444',
-                        borderWidth: 2,
-                        borderDash: [5, 5],
-                        pointRadius: 0,
-                        fill: false
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: false,
-                        suggestedMin: 6,
-                        suggestedMax: 10,
-                        grid: { color: '#f8fafc', drawBorder: false },
-                        ticks: {
-                            stepSize: 0.5,
-                            callback: function (value) {
-                                const h = Math.floor(value);
-                                const m = Math.round((value - h) * 60);
-                                return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-                            }
-                        }
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { maxRotation: 0, font: { size: 9 } }
-                    }
+            const donutCtx = absenCanvas.getContext('2d');
+            new Chart(donutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Hadir', 'Terlambat', 'Izin/Sakit', 'Alpha'],
+                    datasets: [{
+                        data: [
+                            <?= (int) $attendance_stats['Hadir'] ?>,
+                            <?= (int) $attendance_stats['Terlambat'] ?>,
+                            <?= (int) ($attendance_stats['Izin'] + $attendance_stats['Sakit']) ?>,
+                            <?= (int) $attendance_stats['Alpha'] ?>
+                        ],
+                        backgroundColor: ['#3b82f6', '#f59e0b', '#10b981', '#ef4444'],
+                        borderWidth: 0,
+                        hoverOffset: 15,
+                        borderRadius: 8,
+                        spacing: 5
+                    }]
                 },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1e293b',
-                        displayColors: false,
-                        callbacks: {
-                            label: function (item) {
-                                if (item.datasetIndex === 1 || item.raw === null) return null;
-                                const h = Math.floor(item.raw);
-                                const m = Math.round((item.raw - h) * 60);
-                                return `Jam: ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} WIB`;
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            callbacks: {
+                                label: function (item) {
+                                    const val = item.raw || 0;
+                                    const total = item.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                                    return ` ${item.label}: ${val} Hari (${pct}%)`;
+                                }
                             }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
+
+        const journalCanvas = document.getElementById('journalDonutChart');
+        if (journalCanvas) {
+            const oldChart = Chart.getChart(journalCanvas);
+            if (oldChart) oldChart.destroy();
+
+            new Chart(journalCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Tidak Isi', 'Mengganti', 'Menamping', 'PIC'],
+                    datasets: [{
+                        data: [
+                            <?= (int) $journal_tidak_isi ?>,
+                            <?= (int) $journal_mengganti_donut ?>,
+                            <?= (int) $journal_mendampingi_donut ?>,
+                            <?= (int) $journal_pic_donut ?>
+                        ],
+                        backgroundColor: ['#ef4444', '#f59e0b', '#8b5cf6', '#3b82f6'],
+                        borderWidth: 0,
+                        hoverOffset: 12,
+                        borderRadius: 8,
+                        spacing: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            callbacks: {
+                                label: function (item) {
+                                    const val = item.raw || 0;
+                                    const total = item.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                                    return ` ${item.label}: ${val} slot (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        const createIbadahDonut = (canvasId, doneDays, notDoneDays, doneColor, notDoneColor, doneLabel, notDoneLabel) => {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+
+            const oldChart = Chart.getChart(canvas);
+            if (oldChart) oldChart.destroy();
+
+            new Chart(canvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: [doneLabel, notDoneLabel],
+                    datasets: [{
+                        data: [doneDays, notDoneDays],
+                        backgroundColor: [doneColor, notDoneColor],
+                        borderWidth: 0,
+                        hoverOffset: 12,
+                        borderRadius: 8,
+                        spacing: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            callbacks: {
+                                label: function (item) {
+                                    const val = item.raw || 0;
+                                    const total = item.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                                    return ` ${item.label}: ${val} hari (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        };
+
+        createIbadahDonut(
+            'ibadahTilawahDonut',
+            <?= (int) $ibadah_done_days['tilawah'] ?>,
+            <?= (int) $ibadah_not_done_days['tilawah'] ?>,
+            '#6366f1',
+            '#e2e8f0',
+            'Tilawah',
+            'Tidak Tilawah'
+        );
+        createIbadahDonut(
+            'ibadahSholatDonut',
+            <?= (int) $ibadah_done_days['sholat'] ?>,
+            <?= (int) $ibadah_not_done_days['sholat'] ?>,
+            '#3b82f6',
+            '#e2e8f0',
+            'Sholat',
+            'Tidak Sholat'
+        );
+        createIbadahDonut(
+            'ibadahQiyamulDonut',
+            <?= (int) $ibadah_done_days['quyamul_lail'] ?>,
+            <?= (int) $ibadah_not_done_days['quyamul_lail'] ?>,
+            '#8b5cf6',
+            '#e2e8f0',
+            'Qiyamul',
+            'Tidak Qiyamul'
+        );
+
+        const trendCanvas = document.getElementById('trendChart');
+        if (trendCanvas) {
+            const oldChart = Chart.getChart(trendCanvas);
+            if (oldChart) oldChart.destroy();
+
+            const trendCtx = trendCanvas.getContext('2d');
+            const gradient = trendCtx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: <?= json_encode($trend_labels) ?>,
+                    datasets: [
+                        {
+                            label: 'Jam Datang',
+                            data: <?= json_encode($trend_data) ?>,
+                            borderColor: '#3b82f6',
+                            borderWidth: 3,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#3b82f6',
+                            pointBorderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.4,
+                            fill: true,
+                            backgroundColor: gradient
+                        },
+                        {
+                            label: 'Batas Jam Kerja',
+                            data: <?= json_encode(array_fill(0, count($trend_labels), $threshold_hour)) ?>,
+                            borderColor: '#ef4444',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            suggestedMin: 6,
+                            suggestedMax: 10,
+                            grid: { color: '#f8fafc', drawBorder: false },
+                            ticks: {
+                                stepSize: 0.5,
+                                callback: function (value) {
+                                    const h = Math.floor(value);
+                                    const m = Math.round((value - h) * 60);
+                                    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxRotation: 0, font: { size: 9 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            displayColors: false,
+                            callbacks: {
+                                label: function (item) {
+                                    if (item.datasetIndex === 1 || item.raw === null) return null;
+                                    const h = Math.floor(item.raw);
+                                    const m = Math.round((item.raw - h) * 60);
+                                    return `Jam: ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} WIB`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
     }
 
-});
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initRekapCharts);
+    } else {
+        initRekapCharts();
+    }
+})();
 </script>
 
 <style>

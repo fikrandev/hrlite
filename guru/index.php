@@ -924,6 +924,9 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <!-- Mobile CSS -->
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/mobile.css">
 
@@ -1479,7 +1482,7 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
         async function prefetchUrl(url) {
             const targetUrl = new URL(url, window.location.origin);
             const page = targetUrl.searchParams.get('page') || 'dashboard';
-            const fetchUrl = `<?= APP_URL ?>/guru/ajax_view.php?page=${page}`;
+            const fetchUrl = `<?= APP_URL ?>/guru/ajax_view.php${targetUrl.search || ('?page=' + page)}`;
             
             if (prefetchCache.has(fetchUrl)) return; // Already fetched or fetching
             
@@ -1502,7 +1505,7 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
             try {
                 const targetUrl = new URL(url, window.location.origin);
                 const page = targetUrl.searchParams.get('page') || 'dashboard';
-                const fetchUrl = `<?= APP_URL ?>/guru/ajax_view.php?page=${page}`;
+                const fetchUrl = `<?= APP_URL ?>/guru/ajax_view.php${targetUrl.search || ('?page=' + page)}`;
                 
                 // Show transition instantly
                 if (mainContent) {

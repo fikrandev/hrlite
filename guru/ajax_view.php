@@ -24,6 +24,7 @@ if ($_SESSION['role'] !== 'Guru') {
 }
 
 ensure_teacher_izin_schema();
+ensure_ibadah_reports_table();
 
 $page = isset($_GET['page']) ? $_GET['page'] : 'dashboard';
 $valid_pages = ['dashboard', 'absen', 'jurnal', 'cuti', 'jadwal', 'rekap', 'ibadah', 'akun', 'keterlambatan', 'rekap_keterlambatan', 'data_jurnal', 'izin'];

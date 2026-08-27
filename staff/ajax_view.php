@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Staff Mobile App - AJAX View Endpoint
  * Used for SPA lazy loading navigation
@@ -24,6 +24,79 @@ if ($_SESSION['role'] !== 'Staff') {
 }
 
 ensure_teacher_izin_schema();
+ensure_ibadah_reports_table();
+
+function ensure_staff_schedules_table() {
+    global $pdo;
+    static $done = false;
+    if ($done) return;
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS staff_schedules (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                schedule_code VARCHAR(50),
+                employee_id INT NOT NULL,
+                staff_name VARCHAR(255),
+                start_time TIME,
+                end_time TIME,
+                activity VARCHAR(255),
+                class_name VARCHAR(100),
+                hours_count INT DEFAULT 1,
+                day VARCHAR(20),
+                unit VARCHAR(100),
+                duty_role VARCHAR(100),
+                status ENUM('Pending','Approved','Rejected') DEFAULT 'Pending',
+                approved_by INT NULL,
+                approved_at DATETIME NULL,
+                reject_reason TEXT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_staff_emp (employee_id),
+                INDEX idx_staff_status (status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Exception $e) { /* permissive */ }
+    $done = true;
+}
+ensure_staff_schedules_table();
+
+function ensure_staff_journals_table() {
+    global $pdo;
+    static $done = false;
+    if ($done) return;
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS staff_journals (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                employee_id INT NOT NULL,
+                schedule_id INT NULL,
+                izin_request_id INT NULL,
+                leave_request_id INT NULL,
+                journal_date DATE NOT NULL,
+                room_name VARCHAR(100) NULL,
+                work_type VARCHAR(100) NULL,
+                duty_role_label VARCHAR(100) NULL,
+                class_name VARCHAR(100) NULL,
+                subject VARCHAR(255) NULL,
+                activity TEXT NULL,
+                topic VARCHAR(255) NULL,
+                student_attendance TEXT NULL,
+                description TEXT NULL,
+                start_time TIME NULL,
+                end_time TIME NULL,
+                notes TEXT NULL,
+                status ENUM('Submitted','Off','Pending','Draft') DEFAULT 'Submitted',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_staff_j_emp (employee_id),
+                INDEX idx_staff_j_date (journal_date),
+                INDEX idx_staff_j_sched (schedule_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Exception $e) { /* permissive */ }
+    $done = true;
+}
+ensure_staff_journals_table();
 
 $page = isset($_GET['page']) ? $_GET['page'] : 'dashboard';
 $valid_pages = ['dashboard', 'absen', 'jurnal', 'cuti', 'jadwal', 'rekap', 'ibadah', 'akun', 'keterlambatan', 'rekap_keterlambatan', 'data_jurnal', 'izin'];

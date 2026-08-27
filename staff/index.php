@@ -13,7 +13,7 @@ check_role('Staff');
 ensure_teacher_izin_schema();
 
 // ============================================
-// Auto-migration: staff_schedules table
+// Auto-migration: staff_schedules & staff_journals tables
 // ============================================
 function ensure_staff_schedules_table() {
     global $pdo;
@@ -48,6 +48,64 @@ function ensure_staff_schedules_table() {
     $done = true;
 }
 ensure_staff_schedules_table();
+
+function ensure_staff_journals_table() {
+    global $pdo;
+    static $done = false;
+    if ($done) return;
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS staff_journals (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                employee_id INT NOT NULL,
+                schedule_id INT NULL,
+                izin_request_id INT NULL,
+                leave_request_id INT NULL,
+                journal_date DATE NOT NULL,
+                room_name VARCHAR(100) NULL,
+                work_type VARCHAR(100) NULL,
+                duty_role_label VARCHAR(100) NULL,
+                class_name VARCHAR(100) NULL,
+                subject VARCHAR(255) NULL,
+                activity TEXT NULL,
+                topic VARCHAR(255) NULL,
+                student_attendance TEXT NULL,
+                description TEXT NULL,
+                start_time TIME NULL,
+                end_time TIME NULL,
+                notes TEXT NULL,
+                status ENUM('Submitted','Off','Pending','Draft') DEFAULT 'Submitted',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_staff_j_emp (employee_id),
+                INDEX idx_staff_j_date (journal_date),
+                INDEX idx_staff_j_sched (schedule_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+
+        $cols = $pdo->query("SHOW COLUMNS FROM staff_journals")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('izin_request_id', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN izin_request_id INT NULL AFTER schedule_id");
+        }
+        if (!in_array('leave_request_id', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN leave_request_id INT NULL AFTER izin_request_id");
+        }
+        if (!in_array('class_name', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN class_name VARCHAR(100) NULL AFTER duty_role_label");
+        }
+        if (!in_array('subject', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN subject VARCHAR(255) NULL AFTER class_name");
+        }
+        if (!in_array('topic', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN topic VARCHAR(255) NULL AFTER activity");
+        }
+        if (!in_array('student_attendance', $cols, true)) {
+            $pdo->exec("ALTER TABLE staff_journals ADD COLUMN student_attendance TEXT NULL AFTER topic");
+        }
+    } catch (Exception $e) { /* permissive */ }
+    $done = true;
+}
+ensure_staff_journals_table();
 
 // Prevent browser/proxy from keeping stale dashboard HTML.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -1070,7 +1128,7 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="<?= htmlspecialchars($pwa_app_name) ?>">
-    <title><?= ucfirst($page) ?> - SIMS Guru</title>
+    <title><?= ucfirst($page) ?> - SIMS Staff</title>
     <link rel="icon" type="image/png" href="<?= APP_URL ?>/assets/img/<?= htmlspecialchars($school_favicon) ?>">
     <link rel="apple-touch-icon" href="<?= APP_URL ?>/staff/pwa_icon.php?size=192&v=<?= urlencode((string) $guru_icon_version) ?>">
     <link rel="manifest" href="<?= APP_URL ?>/staff/manifest.php?v=<?= urlencode((string) $guru_sw_version) ?>">
@@ -1084,6 +1142,9 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Mobile CSS -->
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/mobile.css">
@@ -1641,7 +1702,7 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
         async function prefetchUrl(url) {
             const targetUrl = new URL(url, window.location.origin);
             const page = targetUrl.searchParams.get('page') || 'dashboard';
-            const fetchUrl = `<?= APP_URL ?>/staff/ajax_view.php?page=${page}`;
+            const fetchUrl = `<?= APP_URL ?>/staff/ajax_view.php${targetUrl.search || ('?page=' + page)}`;
             
             if (prefetchCache.has(fetchUrl)) return; // Already fetched or fetching
             
@@ -1664,7 +1725,7 @@ $guru_dashboard_version = @filemtime(__DIR__ . '/views/dashboard.php') ?: $guru_
             try {
                 const targetUrl = new URL(url, window.location.origin);
                 const page = targetUrl.searchParams.get('page') || 'dashboard';
-                const fetchUrl = `<?= APP_URL ?>/staff/ajax_view.php?page=${page}`;
+                const fetchUrl = `<?= APP_URL ?>/staff/ajax_view.php${targetUrl.search || ('?page=' + page)}`;
                 
                 // Show transition instantly
                 if (mainContent) {
