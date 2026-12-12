@@ -687,7 +687,7 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                             </tr>
                         <?php else: ?>
                             <?php foreach ($matrix as $name => $data): ?>
-                                <tr class="hover:bg-gray-50 transition-colors group" data-employee-name="<?= strtolower($name) ?>">
+                                <tr class="hover:bg-gray-50 transition-colors group" data-employee-name="<?= htmlspecialchars(mb_strtolower($name), ENT_QUOTES, 'UTF-8') ?>">
                                     <!-- Name Column -->
                                     <td
                                         class="px-6 py-4 sticky left-0 bg-white z-20 border-r border-gray-100 group-hover:bg-gray-50 transition-colors">
@@ -1292,10 +1292,16 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                         <?php else: ?>
                             <?php $no = 1;
                             foreach ($recap_data as $row): ?>
-                                <tr class="hover:bg-blue-50/30 transition-colors" data-employee-name="<?= strtolower(htmlspecialchars($row['full_name'], ENT_QUOTES)) ?>">
+                                <tr class="hover:bg-blue-50/30 transition-colors" data-employee-name="<?= htmlspecialchars(mb_strtolower($row['full_name']), ENT_QUOTES, 'UTF-8') ?>">
                                     <td class="px-6 py-4 text-sm font-bold text-gray-400"><?= $no++ ?></td>
                                     <td class="px-6 py-4">
-                                        <button type="button" onclick="openDetailRekap(<?= $row['id'] ?>, '<?= htmlspecialchars($row['full_name'], ENT_QUOTES) ?>', '<?= $start_date ?>', '<?= $end_date ?>')" class="text-sm font-bold text-blue-600 hover:text-blue-800 hover:underline transition-colors text-left flex items-center gap-2 group">
+                                        <button type="button" 
+                                            data-employee-id="<?= $row['id'] ?>" 
+                                            data-employee-name="<?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?>" 
+                                            data-start-date="<?= $start_date ?>" 
+                                            data-end-date="<?= $end_date ?>" 
+                                            onclick="openDetailRekap(this)" 
+                                            class="text-sm font-bold text-blue-600 hover:text-blue-800 hover:underline transition-colors text-left flex items-center gap-2 group">
                                             <?= htmlspecialchars($row['full_name']) ?>
                                             <i class="fas fa-external-link-alt text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
                                         </button>
@@ -1348,7 +1354,13 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 text-center">
-                                        <button type="button" onclick="openDetailRekap(<?= $row['id'] ?>, '<?= htmlspecialchars($row['full_name'], ENT_QUOTES) ?>', '<?= $start_date ?>', '<?= $end_date ?>')" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs transition-colors flex items-center gap-1 mx-auto">
+                                        <button type="button" 
+                                            data-employee-id="<?= $row['id'] ?>" 
+                                            data-employee-name="<?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?>" 
+                                            data-start-date="<?= $start_date ?>" 
+                                            data-end-date="<?= $end_date ?>" 
+                                            onclick="openDetailRekap(this)" 
+                                            class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs transition-colors flex items-center gap-1 mx-auto">
                                             <i class="fas fa-list"></i> Detail
                                         </button>
                                     </td>
@@ -2063,6 +2075,13 @@ foreach ($attendance_unit_rows as $unit_row) {
 </div>
 
 <script>
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
     function formatDateIndo(dateStr) {
         if(!dateStr) return '';
         const d = new Date(dateStr + 'T00:00:00');
@@ -2071,12 +2090,20 @@ foreach ($attendance_unit_rows as $unit_row) {
     }
 
     function openDetailRekap(employeeId, employeeName, startDate, endDate) {
+        if (typeof employeeId === 'object' && employeeId !== null) {
+            const btn = employeeId;
+            employeeId = btn.dataset.employeeId || btn.dataset.id;
+            employeeName = btn.dataset.employeeName || btn.dataset.name;
+            startDate = btn.dataset.startDate || btn.dataset.start;
+            endDate = btn.dataset.endDate || btn.dataset.end;
+        }
+
         const modal = document.getElementById('modalDetailRekap');
         const subtitle = document.getElementById('detailRekapSubtitle');
         const loading = document.getElementById('detailRekapLoading');
         const calendarContainer = document.getElementById('calendarContainer');
         
-        subtitle.innerHTML = `<strong>${employeeName}</strong> &middot; Periode: ${formatDateIndo(startDate)} - ${formatDateIndo(endDate)}`;
+        subtitle.innerHTML = `<strong>${escapeHtml(employeeName)}</strong> &middot; Periode: ${formatDateIndo(startDate)} - ${formatDateIndo(endDate)}`;
         
         // Show modal and loading state
         modal.classList.remove('hidden');
@@ -2086,10 +2113,10 @@ foreach ($attendance_unit_rows as $unit_row) {
         
         // Set Print Link
         const btnCetak = document.getElementById('btnCetakDetailRekap');
-        btnCetak.href = `print_detail_absen.php?employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`;
+        btnCetak.href = `print_detail_absen.php?employee_id=${encodeURIComponent(employeeId)}&start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
         
         // Fetch details
-        fetch(`?action=get_rekap_detail&employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`)
+        fetch(`?action=get_rekap_detail&employee_id=${encodeURIComponent(employeeId)}&start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`)
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
@@ -2151,7 +2178,7 @@ foreach ($attendance_unit_rows as $unit_row) {
                                 const status = d[dateStr].status;
                                 if (status === 'Terlambat') {
                                     bgClass = 'bg-amber-400 text-amber-900 font-bold hover:bg-amber-500 shadow-sm';
-                                    title = 'Terlambat (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
+                                    title = 'Terlambat (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ') — Klik untuk menandai';
                                 } else if (status === 'Hadir') {
                                     bgClass = 'bg-emerald-500 text-white font-bold hover:bg-emerald-600 shadow-sm';
                                     title = 'Hadir (' + (d[dateStr].check_in_time ? d[dateStr].check_in_time.substring(0,5) : '') + ')';
@@ -2194,8 +2221,10 @@ foreach ($attendance_unit_rows as $unit_row) {
                                 }
                             }
                             
-                            html += `<div class="aspect-square flex items-center justify-center rounded-lg transition-colors cursor-default ${bgClass}" title="${title}">
+                            const isTerlambat = (d[dateStr] && d[dateStr].status === 'Terlambat');
+                            html += `<div class="aspect-square flex items-center justify-center rounded-lg transition-all duration-200 ${isTerlambat ? 'cursor-pointer relative' : 'cursor-default'} ${bgClass}" title="${title}" ${isTerlambat ? 'data-terlambat="true" data-date="' + dateStr + '"' : ''}>
                                         ${j}
+                                        ${isTerlambat ? '<svg class="terlambat-check hidden absolute bottom-0.5 right-0.5 w-3 h-3 text-white drop-shadow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" /></svg>' : ''}
                                      </div>`;
                         }
                         
@@ -2216,6 +2245,7 @@ foreach ($attendance_unit_rows as $unit_row) {
                         <div class="flex flex-wrap gap-4 justify-center text-xs mt-6 mb-2">
                             <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 shadow-sm"></span> Hadir</div>
                             <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 shadow-sm"></span> Terlambat</div>
+                            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-pink-400 shadow-sm"></span> Terlambat (Ditandai)</div>
                             <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 shadow-sm"></span> Tidak Hadir / Alpha</div>
                             <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-gray-400 shadow-sm"></span> Cuti</div>
                             <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-500 shadow-sm"></span> Izin (Lainnya)</div>
@@ -2224,6 +2254,25 @@ foreach ($attendance_unit_rows as $unit_row) {
                     `;
 
                     calendarContainer.innerHTML = html;
+
+                    // Setup click toggle for Terlambat dates
+                    calendarContainer.querySelectorAll('[data-terlambat]').forEach(cell => {
+                        cell.addEventListener('click', function() {
+                            const isMarked = this.classList.contains('terlambat-marked');
+                            const checkIcon = this.querySelector('.terlambat-check');
+                            if (isMarked) {
+                                // Revert to original amber
+                                this.classList.remove('terlambat-marked', 'bg-pink-400', 'text-white', 'hover:bg-pink-500', 'ring-2', 'ring-pink-300', 'ring-offset-1');
+                                this.classList.add('bg-amber-400', 'text-amber-900', 'hover:bg-amber-500');
+                                if (checkIcon) checkIcon.classList.add('hidden');
+                            } else {
+                                // Mark as pink
+                                this.classList.add('terlambat-marked', 'bg-pink-400', 'text-white', 'hover:bg-pink-500', 'ring-2', 'ring-pink-300', 'ring-offset-1');
+                                this.classList.remove('bg-amber-400', 'text-amber-900', 'hover:bg-amber-500');
+                                if (checkIcon) checkIcon.classList.remove('hidden');
+                            }
+                        });
+                    });
                     
                     document.getElementById('detailRekapActionContainer').classList.remove('hidden');
                     loading.classList.add('hidden');

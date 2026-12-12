@@ -269,7 +269,7 @@ if (($_SESSION['role'] ?? '') === 'Superadmin') {
                         <a href="<?= APP_URL ?>/admin/ibadah_guru.php"
                             class="sidebar-item flex items-center px-4 py-3 text-gray-600 rounded-xl transition-all group <?= ($active_menu ?? '') == 'ibadah_guru' ? 'sidebar-active' : '' ?>">
                             <i class="fas fa-pray w-8 text-lg"></i>
-                            <span class="font-medium">Ibadah Guru</span>
+                            <span class="font-medium">Ibadah Guru & Pegawai</span>
                         </a>
                     <?php endif; ?>
 
@@ -375,7 +375,7 @@ if (($_SESSION['role'] ?? '') === 'Superadmin') {
                         <a href="<?= APP_URL ?>/admin/ibadah_guru.php"
                             class="sidebar-item flex items-center px-4 py-3 text-gray-600 rounded-xl transition-all group <?= ($active_menu ?? '') == 'ibadah_guru' ? 'sidebar-active' : '' ?>">
                             <i class="fas fa-pray w-8 text-lg"></i>
-                            <span class="font-medium">Ibadah Guru</span>
+                            <span class="font-medium">Ibadah Guru & Pegawai</span>
                         </a>
                     <?php endif; ?>
                     <?php if (user_can('persuratan', 'view', true)): ?>

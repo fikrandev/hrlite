@@ -766,7 +766,6 @@ require_once dirname(__DIR__) . '/layouts/header.php';
             </tbody>
         </table>
     </div>
-
     <!-- Pagination Area -->
     <?php if ($total_pages > 1): ?>
         <div
@@ -843,7 +842,7 @@ require_once dirname(__DIR__) . '/layouts/header.php';
                 </div>
 
                 <!-- Download Template -->
-                <a href="download_template_siswa.php"
+                <a href="<?= APP_URL ?>/admin/download_template_siswa.php"
                     class="inline-flex items-center text-blue-500 font-bold text-xs hover:text-blue-600 mb-10 transition-colors bg-blue-50/50 px-4 py-2 rounded-full border border-blue-100/50 hover:bg-blue-50">
                     <i class="fas fa-download mr-2"></i> Download Template CSV
                 </a>
